@@ -1,0 +1,198 @@
+{
+ "theme": "forest",
+ "tabs": [
+  {
+   "tab": "Program",
+   "blocks": [
+    {
+     "type": "title",
+     "text": "Regional Care Summit",
+     "subtitle": "Friday, March 5, 2027   ·   Main Hall   ·   All times Eastern"
+    },
+    {
+     "type": "kpis",
+     "items": [
+      {
+       "label": "Speakers confirmed",
+       "value": "=COUNTIF({people.Status},\"Confirmed\")&\" of \"&SUMPRODUCT(--({people.Name}<>\"\"))",
+       "type": "text"
+      },
+      {
+       "label": "Waiting for an answer",
+       "value": "=COUNTIF({people.Status},\"Pending\")",
+       "tone": "warn"
+      },
+      {
+       "label": "Talks without a speaker",
+       "value": "=COUNTIF({program.Lead},\"TBD\")",
+       "tone": "bad"
+      }
+     ]
+    },
+    {
+     "type": "table",
+     "name": "program",
+     "columns": [
+      {
+       "name": "Start",
+       "type": "time"
+      },
+      {
+       "name": "End",
+       "type": "time"
+      },
+      {
+       "name": "Topic",
+       "width": 300
+      },
+      {
+       "name": "Lead",
+       "width": 180
+      },
+      {
+       "name": "Panel",
+       "width": 240
+      },
+      {
+       "name": "Lead status",
+       "type": "status",
+       "width": 120,
+       "options": {
+        "Confirmed": "good",
+        "Pending": "warn",
+        "Declined": "bad"
+       },
+       "formula": "=IF(OR({row.Lead}=\"\",{row.Lead}=\"TBD\"),\"\",XLOOKUP({row.Lead},{people.Name},{people.Status},\"Not listed\"))"
+      }
+     ],
+     "rows": [
+      {
+       "cells": [
+        "8:00 AM",
+        "9:00 AM",
+        "Registration and breakfast",
+        "",
+        ""
+       ],
+       "style": "muted"
+      },
+      {
+       "section": "Session 1: Prevention",
+       "detail": "Chair: Ana Ruiz"
+      },
+      [
+       "9:00 AM",
+       "9:30 AM",
+       "Screening that reaches everyone",
+       "Ben Cole",
+       ""
+      ],
+      [
+       "9:30 AM",
+       "10:00 AM",
+       "Vaccines in rural clinics",
+       "TBD",
+       ""
+      ],
+      [
+       "10:00 AM",
+       "10:30 AM",
+       "Panel discussion",
+       "Ana Ruiz",
+       "Ben Cole, Mia Tan"
+      ],
+      {
+       "cells": [
+        "10:30 AM",
+        "10:45 AM",
+        "Break",
+        "",
+        ""
+       ],
+       "style": "muted"
+      },
+      {
+       "section": "Session 2: Treatment",
+       "detail": "Chair: Omar Haddad"
+      },
+      [
+       "10:45 AM",
+       "11:15 AM",
+       "What changed this year",
+       "Mia Tan",
+       ""
+      ]
+     ]
+    }
+   ]
+  },
+  {
+   "tab": "People",
+   "blocks": [
+    {
+     "type": "title",
+     "text": "People",
+     "subtitle": "Change a status here and the program updates."
+    },
+    {
+     "type": "table",
+     "name": "people",
+     "spare_rows": 5,
+     "columns": [
+      {
+       "name": "Name",
+       "width": 200
+      },
+      {
+       "name": "Status",
+       "type": "status",
+       "options": {
+        "Confirmed": "good",
+        "Pending": "warn",
+        "Declined": "bad"
+       },
+       "input": true,
+       "width": 130
+      },
+      {
+       "name": "Roles",
+       "width": 260
+      },
+      {
+       "name": "Notes",
+       "type": "longtext",
+       "input": true,
+       "width": 280
+      }
+     ],
+     "rows": [
+      [
+       "Ana Ruiz",
+       "Confirmed",
+       "Chair and moderator, Session 1",
+       ""
+      ],
+      [
+       "Ben Cole",
+       "Pending",
+       "Speaker and panelist, Session 1",
+       ""
+      ],
+      [
+       "Mia Tan",
+       "Confirmed",
+       "Panelist, Session 1; speaker, Session 2",
+       ""
+      ],
+      [
+       "Omar Haddad",
+       "Declined",
+       "Chair, Session 2",
+       "Suggest a replacement"
+      ]
+     ]
+    }
+   ]
+  }
+ ]
+}

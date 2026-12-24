@@ -1,0 +1,252 @@
+{
+ "theme": "ocean",
+ "tabs": [
+  {
+   "tab": "Dashboard",
+   "blocks": [
+    {
+     "type": "title",
+     "text": "Website launch",
+     "subtitle": "What is moving, what is stuck, and who has it"
+    },
+    {
+     "type": "controls",
+     "items": [
+      {
+       "name": "owner",
+       "label": "Show tasks for",
+       "options": [
+        "All",
+        "Ana",
+        "Ben",
+        "Mia"
+       ],
+       "value": "All",
+       "help": "Changes the cards and the list below"
+      }
+     ]
+    },
+    {
+     "type": "kpis",
+     "items": [
+      {
+       "label": "Doing",
+       "value": "=COUNTIFS({tasks.Status},\"Doing\",{tasks.Owner},IF({control.owner}=\"All\",\"*\",{control.owner}))",
+       "tone": "info"
+      },
+      {
+       "label": "Blocked",
+       "value": "=COUNTIFS({tasks.Status},\"Blocked\",{tasks.Owner},IF({control.owner}=\"All\",\"*\",{control.owner}))",
+       "tone": "bad"
+      },
+      {
+       "label": "Done",
+       "value": "=COUNTIFS({tasks.Status},\"Done\",{tasks.Owner},IF({control.owner}=\"All\",\"*\",{control.owner}))",
+       "tone": "good"
+      },
+      {
+       "label": "Budget",
+       "value": "=IF({control.owner}=\"All\",SUM({tasks.Cost}),SUMIFS({tasks.Cost},{tasks.Owner},{control.owner}))",
+       "type": "currency",
+       "pattern": "$#,##0"
+      }
+     ]
+    },
+    {
+     "type": "view",
+     "name": "open",
+     "title": "Open tasks, soonest first",
+     "max_rows": 8,
+     "formula": "=IFERROR(SORT(FILTER({{tasks.Task},{tasks.Owner},{tasks.Due},{tasks.Status}},({control.owner}=\"All\")+({tasks.Owner}={control.owner}),{tasks.Task}<>\"\",{tasks.Status}<>\"Done\"),3,TRUE),\"Nothing open\")",
+     "columns": [
+      {
+       "name": "Task",
+       "width": 280
+      },
+      {
+       "name": "Owner",
+       "width": 150
+      },
+      {
+       "name": "Due",
+       "type": "date",
+       "width": 160
+      },
+      {
+       "name": "Status",
+       "type": "status",
+       "options": {
+        "To do": "neutral",
+        "Doing": "info",
+        "Blocked": "bad",
+        "Done": "good"
+       },
+       "width": 130
+      }
+     ]
+    },
+    {
+     "type": "charts",
+     "items": [
+      {
+       "kind": "stacked",
+       "title": "Tasks by owner",
+       "table": "load",
+       "x": "Owner",
+       "y": [
+        "Open",
+        "Done"
+       ]
+      },
+      {
+       "kind": "bar",
+       "title": "Budget by owner (USD)",
+       "table": "load",
+       "x": "Owner",
+       "y": "Budget"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "tab": "Tasks",
+   "blocks": [
+    {
+     "type": "title",
+     "text": "Tasks",
+     "subtitle": "Add tasks in the empty rows. The dashboard updates by itself."
+    },
+    {
+     "type": "table",
+     "name": "tasks",
+     "spare_rows": 15,
+     "highlight": [
+      {
+       "when": "AND({row.Due}<>\"\",{row.Due}<TODAY(),{row.Status}<>\"Done\")",
+       "tone": "warn"
+      }
+     ],
+     "columns": [
+      {
+       "name": "Task",
+       "width": 280
+      },
+      {
+       "name": "Owner",
+       "type": "choice",
+       "options": [
+        "Ana",
+        "Ben",
+        "Mia"
+       ]
+      },
+      {
+       "name": "Due",
+       "type": "date"
+      },
+      {
+       "name": "Status",
+       "type": "status",
+       "options": {
+        "To do": "neutral",
+        "Doing": "info",
+        "Blocked": "bad",
+        "Done": "good"
+       }
+      },
+      {
+       "name": "Cost",
+       "type": "currency",
+       "pattern": "$#,##0"
+      }
+     ],
+     "rows": [
+      [
+       "Write home page copy",
+       "Ana",
+       "2027-01-08",
+       "Done",
+       400
+      ],
+      [
+       "Design the pricing page",
+       "Ben",
+       "2027-01-15",
+       "Doing",
+       1200
+      ],
+      [
+       "Set up payments",
+       "Mia",
+       "2027-01-20",
+       "Blocked",
+       900
+      ],
+      [
+       "Test on phones",
+       "Ben",
+       "2027-01-27",
+       "To do",
+       300
+      ],
+      [
+       "Plan the announcement",
+       "Ana",
+       "2027-02-01",
+       "To do",
+       650
+      ]
+     ]
+    }
+   ]
+  },
+  {
+   "tab": "Calc",
+   "blocks": [
+    {
+     "type": "title",
+     "text": "Chart data",
+     "subtitle": "Calculated from Tasks. Nothing to edit here."
+    },
+    {
+     "type": "table",
+     "name": "load",
+     "filter": false,
+     "columns": [
+      {
+       "name": "Owner"
+      },
+      {
+       "name": "Open",
+       "type": "integer",
+       "formula": "=COUNTIFS({tasks.Owner},{row.Owner},{tasks.Status},\"<>Done\")"
+      },
+      {
+       "name": "Done",
+       "type": "integer",
+       "formula": "=COUNTIFS({tasks.Owner},{row.Owner},{tasks.Status},\"Done\")"
+      },
+      {
+       "name": "Budget",
+       "type": "currency",
+       "pattern": "$#,##0",
+       "formula": "=SUMIFS({tasks.Cost},{tasks.Owner},{row.Owner})"
+      }
+     ],
+     "rows": [
+      [
+       "Ana"
+      ],
+      [
+       "Ben"
+      ],
+      [
+       "Mia"
+      ]
+     ]
+    }
+   ]
+  }
+ ]
+}
