@@ -24,6 +24,7 @@
 - `usage` counted Claude's tool uses as AI calls. It now counts the calls themselves.
 - Pages with similar names, such as "Rent 2027" and "Rent 2027 sums", are no longer mixed up.
 - When Google's per-minute limit is reached, Lumfinch waits and tries again instead of stopping.
+- A name that is already on the page keeps its spelling: "give it to lily" writes "Lily".
 
 ## First version, 2026-12-23
 

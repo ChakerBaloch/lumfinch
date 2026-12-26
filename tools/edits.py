@@ -458,7 +458,7 @@ class Edit:
     def new_entry(self, above, at, values):
         """A new row at `at`, styled like the entry in row `above`."""
         p = self.page
-        given = {p.column(k): v for k, v in values.items() if v not in (None, "")}
+        given = {p.column(k): self.spelled(p.column(k), v) for k, v in values.items() if v not in (None, "")}
         if not given:
             raise EditError("nothing to add")
         self.insert(at, 1)
@@ -480,8 +480,15 @@ class Edit:
 
     # values
 
+    def spelled(self, c, value, but=()):
+        """The value as other entries of the column write it: "lily" is the "Lily" who is there already."""
+        there = {self.page.cell(r, c)["t"].strip() for r in self.page.of("data") if r not in but}
+        same = {t for t in there if t and fold(t) == fold(str(value).strip())}
+        return same.pop() if isinstance(value, str) and len(same) == 1 else value
+
     def op_set_values(self, rows, column, value, one=False):
         c, found = self.page.column(column), self.select(rows, one)
+        value = self.spelled(c, value, found)
         for r in found:
             self.put(r, c, value)
         self.facts.append(f"set {self.page.names()[c]} to “{value}” for {len(found)} {'entry' if len(found) == 1 else 'entries'}")
