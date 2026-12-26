@@ -195,5 +195,6 @@ with a `SKILL.md` to `skills/`. Sources of ideas are credited in [skills/README.
 
 ## License
 
-Copyright (c) 2026 Chaker Baloch. All rights reserved. No one may use, copy, change or share this project without written
-permission. See [LICENSE](LICENSE). Third-party software keeps its own terms.
+Copyright 2026 Chaker Baloch. Licensed under the [Apache License 2.0](LICENSE): you may use, change and share Lumfinch, also in
+products you sell, if you keep the license and the [notices](NOTICE). The license does not cover the Lumfinch name as a brand. Third-party
+software keeps its own terms.

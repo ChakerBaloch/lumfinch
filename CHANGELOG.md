@@ -11,7 +11,7 @@
 - Quick paths for common edits, simple questions and short written programs, each checked by code.
 - `usage`, which shows AI calls, tokens and time for each request.
 - Test suites for understanding, learning, planning and unseen requests.
-- A license: all rights reserved.
+- The Apache License 2.0.
 
 ### Changed
 - The project is now called **Lumfinch**, and its command is `./lumfinch`.
