@@ -14,6 +14,7 @@ import random
 import subprocess
 import sys
 import tempfile
+import time
 from datetime import datetime, timezone
 from pathlib import Path
 from urllib.parse import quote
@@ -27,6 +28,7 @@ API = "https://sheets.googleapis.com/v4/spreadsheets"
 SCOPE = "https://www.googleapis.com/auth/spreadsheets"
 EXPORT = "https://docs.google.com/spreadsheets/d/{}/export"
 TIMEOUT = 60
+WAITS = (4, 10, 20, 35)      # seconds; Google counts reads and changes per minute
 CHANGED = Path("/tmp/sheet-changed")    # tells the controller that a final look by the model is due
 WRITES = ("write", "append", "clear", "add-tab", "build", "batch", "edit")
 # Raw requests that can lose or rewrite what is in cells.
@@ -44,7 +46,12 @@ class Sheet:
         self.session, self.id, self.base = session, sheet_id, f"{API}/{sheet_id}"
 
     def call(self, method, path="", **kw):
-        r = self.session.request(method, self.base + path, timeout=TIMEOUT, **kw)
+        for wait in (*WAITS, None):
+            r = self.session.request(method, self.base + path, timeout=TIMEOUT, **kw)
+            # 429 means that Google did nothing yet; after another failure a change may have been made, so only reading is repeated.
+            if wait is None or not (r.status_code == 429 or method == "GET" and r.status_code in (500, 502, 503)):
+                break
+            time.sleep(wait)
         try:
             body = r.json()
         except ValueError:

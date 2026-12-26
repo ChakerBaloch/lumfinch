@@ -6,6 +6,7 @@ import sys
 import tempfile
 import unittest
 from pathlib import Path
+from unittest import mock
 from urllib.parse import unquote
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "tools"))
@@ -26,6 +27,20 @@ class Session:
 
     def methods(self):
         return [c[0] for c in self.calls]
+
+
+class BusyTest(unittest.TestCase):
+    def test_waits_when_google_is_busy_but_never_repeats_a_change_that_may_have_worked(self):
+        def answers(*codes):
+            session = mock.Mock()
+            session.request.side_effect = [mock.Mock(status_code=c, json=lambda: {"ok": 1}) for c in codes]
+            return sheet.Sheet(session, "ID")
+        with mock.patch.object(sheet.time, "sleep") as sleep:
+            self.assertEqual(answers(429, 429, 200).call("POST", ":batchUpdate"), {"ok": 1})
+            self.assertEqual(sleep.call_count, 2)
+            self.assertEqual(answers(503, 200).call("GET"), {"ok": 1})
+            with self.assertRaises(sheet.SheetError):
+                answers(503, 200).call("POST", ":batchUpdate")
 
 
 class SheetTest(unittest.TestCase):

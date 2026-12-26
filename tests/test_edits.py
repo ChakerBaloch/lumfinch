@@ -217,6 +217,14 @@ class RoutingTest(unittest.TestCase):
         rows = [json.loads(x) for x in (self.ws / ".agent/usage.jsonl").read_text().splitlines()]
         self.assertEqual([r["input"] for r in rows], [100, 60])
 
+    def test_a_longer_page_name_wins_only_if_all_of_it_was_said(self):
+        pages = ["Faculty", "Faculty roster", "Rent list 2027", "Rent list 2027 sums"]
+        for words, right in (("in faculty roaster add a row", ["Faculty roster"]), ("make faculty nicer", ["Faculty"]),
+                             ("Rent list 2027: I manage these", ["Rent list 2027"]), ("rent list 2027 sums is off", ["Rent list 2027 sums"]),
+                             ("Rent list 2027 so I see what is late", ["Rent list 2027"]), ("Rent list 2027 is hard to read", ["Rent list 2027"]),
+                             ("rent list 2027 sum is off", ["Rent list 2027 sums"])):
+            self.assertEqual(planner.named_pages(words, pages), right, words)
+
     def test_agent_gets_its_guides_and_hears_of_quick_edits(self):
         self.reply(steps=[step("space_groups")])
         self.session.handle("space after each session in plan")

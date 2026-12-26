@@ -102,16 +102,20 @@ INSERT = re.compile(r"(?:please |can you |could you )?(?:add|insert|put) (\d+|an
 
 def named_pages(request, pages):
     """Pages the request names, allowing for typing mistakes."""
-    text = edits.fold(re.sub(r"[^\w\s]", " ", request)).split()
-    hits = {}
+    def words(x):       # "Sheet1" and "sheet 1" are the same
+        return edits.fold(re.sub(r"(?<=[^\W\d_])(?=\d)|(?<=\d)(?=[^\W\d_])", " ", re.sub(r"[^\w\s]", " ", x))).split()
+
+    def alike(a, b):
+        return difflib.SequenceMatcher(None, a, b).ratio()
+    text, hits = words(request), {}
     for page in pages:
-        name = edits.fold(re.sub(r"[^\w\s]", " ", page)).split()
-        numbers = re.findall(r"\d+", page)
-        # "this sheet" is not "Sheet1", but "sheet 1" is.
-        pieces = [" ".join(text[i:i + n]) for n in {len(name), len(name) + bool(numbers)} for i in range(len(text) - n + 1)]
-        pieces = [p for p in pieces if re.findall(r"\d+", p) == numbers]
-        best = max((difflib.SequenceMatcher(None, p, " ".join(name)).ratio() for p in pieces), default=0)
-        if name and best >= (.88 if len(" ".join(name)) > 4 else 1):
+        name = words(page)
+        whole = " ".join(name)
+        # Every word must be there: "Rent 2027 so I see" is not the page "Rent 2027 sums", however alike they are as a whole.
+        pieces = [p for p in (text[i:i + len(name)] for i in range(len(text) - len(name) + 1))
+                  if all(a == b if b.isdigit() else alike(a, b) >= .75 for a, b in zip(p, name))]
+        best = max((alike(" ".join(p), whole) for p in pieces), default=0)
+        if name and best >= (.88 if len(whole) > 4 else 1):
             hits[page] = (best, len(name))
     # "Faculty roster" also contains "Faculty"; keep the fuller name.
     return [p for p in hits if not any(q != p and edits.fold(p) in edits.fold(q) for q in hits)]
