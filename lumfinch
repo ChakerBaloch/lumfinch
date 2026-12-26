@@ -1,0 +1,136 @@
+#!/usr/bin/env bash
+# Lumfinch command line: builds the program and runs it in an isolated container (Docker or Podman).
+set -euo pipefail
+cd "$(dirname "$0")"
+IMAGE=lumfinch
+VOLUME=lumfinch-auth
+
+usage() {
+  cat <<'HELP'
+Usage: ./lumfinch COMMAND
+
+Everyday use
+  chat [--continue]           Talk with Lumfinch; --continue picks up the last chat
+  run "GOAL"                  Do one job and stop (--model NAME, --max-steps N, --details)
+  plan "GOAL"                 Say what it understood and would do; changes nothing
+  model [NAME]                Choose the AI and sign in
+  skills                      List the commands you can use in a message, such as /design
+  usage                       Show what recent requests used
+
+What it remembers
+  memory                      List what it has learned about you
+  memory forget N|everything  Erase one item, or all of them
+  memory mistakes             List requests it misunderstood
+
+Google Sheets
+  sheet connect KEY.json URL  Connect a spreadsheet
+  sheet info                  Show its title and pages
+  sheet disconnect            Remove the connection from this computer
+  sheet --help                More: profile, audit, build, render...
+
+Setup and development
+  start                       Start the container engine, for example after a restart
+  build                       Build the program; run again after changing it
+  test                        Run the automated tests
+  eval SUITE                  Test with a real AI: understanding, learning, plans or unseen
+  shell                       Open a shell in the container
+  logout                      Sign out of every AI
+HELP
+}
+
+fail() { echo "$1" >&2; exit "${2:-1}"; }
+
+find_engine() {
+  [ -n "${ENGINE:-}" ] && return
+  for e in docker podman; do
+    if command -v $e >/dev/null && $e info >/dev/null 2>&1; then ENGINE=$e; return; fi
+  done
+  fail "The container engine is not running. Run: ./lumfinch start"
+}
+
+start_engine() {
+  for e in docker podman; do
+    if command -v $e >/dev/null && $e info >/dev/null 2>&1; then echo "Ready."; return; fi
+  done
+  command -v podman >/dev/null || fail "Open Docker Desktop, or install Podman from https://podman.io"
+  machine=$(podman machine list --format '{{.Name}}' | sed -n '/\*$/{s/\*$//;p;q;}')
+  if [ -z "$machine" ]; then podman machine init && podman machine start; else podman machine start "$machine"; fi
+}
+
+connect_sheet() {
+  local key=${1:-} id
+  id=$(sed -nE 's#^https://docs\.google\.com/spreadsheets/(u/[0-9]+/)?d/([A-Za-z0-9_-]+).*#\2#p' <<<"${2:-}")
+  if [ ! -f "$key" ] || [ -z "$id" ]; then
+    fail 'Usage: ./lumfinch sheet connect /full/path/to/key.json "https://docs.google.com/spreadsheets/d/..."'
+  fi
+  grep -q '"type": *"service_account"' "$key" || fail "That file is not a Google service account key."
+  (umask 077; mkdir -p secrets; cat "$key" > secrets/sheet-key.json; echo "$id" > secrets/sheet-id)
+  echo "Share the sheet (Editor) with: $(sed -nE 's/.*"client_email": *"([^"]+)".*/\1/p' "$key")"
+  echo "Then check it with: ./lumfinch sheet info"
+}
+
+cmd=${1:-help}
+[ $# -gt 0 ] && shift
+
+# Commands that need no container.
+case "$cmd ${1:-}" in
+  "help "*|"--help "*|"-h "*) usage; exit ;;
+  "start "*) start_engine; exit ;;
+  "sheet connect") shift; connect_sheet "$@"; exit ;;
+  "sheet disconnect") rm -f secrets/sheet-key.json secrets/sheet-id; echo "The spreadsheet is disconnected."; exit ;;
+esac
+case $cmd in
+  chat|run|plan|model|skills|usage|memory|sheet|build|test|eval|shell|logout) ;;
+  *) echo "Unknown command: $cmd" >&2; usage >&2; exit 2 ;;
+esac
+
+find_engine
+flags=(--rm --init --read-only --cap-drop ALL --security-opt no-new-privileges
+  --memory 1536m --pids-limit 256 --cpus 2
+  --tmpfs /tmp:rw,nosuid,size=256m --tmpfs /home/node:rw,nosuid,mode=1777,size=256m
+  -v "$PWD/workspace:/workspace")
+if [ "$ENGINE" = podman ]; then
+  # Map your user to the container's, and give that user the login volume (:U).
+  flags+=(--userns "keep-id:uid=1000,gid=1000" -v "$VOLUME:/auth:U")
+else
+  flags+=(-v "$VOLUME:/auth")
+fi
+if [ -f secrets/sheet-key.json ] && [ -f secrets/sheet-id ]; then
+  flags+=(-v "$PWD/secrets/sheet-key.json:/run/sheet-key.json:ro"
+    -e SHEET_KEY=/run/sheet-key.json -e "SHEET_ID=$(cat secrets/sheet-id)")
+fi
+for name in LUMFINCH_MODEL LUMFINCH_PLANNER_MODEL; do
+  if [ -n "${!name:-}" ]; then flags+=(-e "$name=${!name}"); fi
+done
+if [ -t 0 ] && [ -t 1 ]; then flags+=(-it); else flags+=(-i); fi
+
+lumfinch() { exec "$ENGINE" run "${flags[@]}" "$IMAGE" "$@"; }
+within() { local program=$1; shift; exec "$ENGINE" run "${flags[@]}" --entrypoint "$program" "$IMAGE" "$@"; }
+
+case $cmd in
+  build)  exec "$ENGINE" build -t "$IMAGE" . ;;
+  chat)   lumfinch --chat "$@" ;;
+  run)    lumfinch "$@" ;;
+  plan)   lumfinch --plan "$@" ;;
+  model)  lumfinch --choose "${1:-}" ;;
+  usage)  lumfinch --usage ;;
+  logout) lumfinch --logout ;;
+  skills) exec "$ENGINE" run --rm --network none "$IMAGE" --commands ;;
+  memory)
+    case ${1:-} in
+      "") lumfinch --memory ;;
+      forget) lumfinch --memory "${2:?Which number? See ./lumfinch memory}" ;;
+      mistakes) lumfinch --mistakes ;;
+      *) fail "Usage: ./lumfinch memory [forget N|everything | mistakes]" 2 ;;
+    esac ;;
+  sheet)  within sheet "$@" ;;
+  shell)  within bash "$@" ;;
+  test)   exec "$ENGINE" run --rm --network none --entrypoint python3 "$IMAGE" -m unittest discover -s /app/tests -v ;;
+  eval)
+    suite=${1:-}
+    [ $# -gt 0 ] && shift
+    case $suite in
+      understanding|learning|plans|unseen) within python3 "/app/evals/$suite.py" "$@" ;;
+      *) fail "Usage: ./lumfinch eval understanding|learning|plans|unseen [NAME...]" 2 ;;
+    esac ;;
+esac

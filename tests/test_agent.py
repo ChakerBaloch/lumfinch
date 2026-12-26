@@ -227,5 +227,15 @@ if a[:2] == ["login", "status"]:""").replace('print(json.dumps({"type": "thread.
     'print(json.dumps({"type": "result", "is_error": False, "structured_output": s}))')
 
 
+class CallCountTest(unittest.TestCase):
+    def test_claude_calls_are_counted_by_message_not_by_tool(self):
+        def said(id, model="claude-x", *tools):
+            return {"type": "assistant", "message": {"id": id, "model": model, "content": [{"type": "tool_use", "name": t, "input": {}} for t in tools]}}
+        events = [said("a", "claude-x", "Bash"), said("a", "claude-x", "Read"), said("b", "claude-x", "StructuredOutput"), said("c", "<synthetic>"),
+                  {"type": "result", "num_turns": 4, "usage": {}, "structured_output": {}}]
+        seen = {e["call"] for e in map(agent.models.read_event, events) if e.get("call")}
+        self.assertEqual(agent.calls_made(["claude"], None, seen), 2)
+
+
 if __name__ == "__main__":
     unittest.main()

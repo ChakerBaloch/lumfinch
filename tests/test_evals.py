@@ -7,16 +7,16 @@ ROOT = Path(__file__).resolve().parent.parent
 sys.path[:0] = [str(ROOT / "evals"), str(ROOT / "tools")]
 import fixture  # noqa: E402
 import review  # noqa: E402
-import run  # noqa: E402
+import understanding  # noqa: E402
 
 
 class EvalTest(unittest.TestCase):
     def test_guides_are_found_in_commands(self):
         text = "cat /app/skills/{clean-data,design-sheet}/SKILL.md; cat /app/skills/fix-sheet/SKILL.md; ls skills/"
-        self.assertEqual(run.guides_in(text), {"clean-data", "design-sheet", "fix-sheet"})
+        self.assertEqual(understanding.guides_in(text), {"clean-data", "design-sheet", "fix-sheet"})
 
     def test_cases_are_complete_and_sheets_load(self):
-        data = json.loads((ROOT / "evals/requests.json").read_text())
+        data = json.loads((ROOT / "evals/understanding.json").read_text())
         guides = {p.parent.name for p in (ROOT / "skills").glob("*/SKILL.md")}
         for c in data["cases"]:
             self.assertIn(c["sheet"], data["sheets"])

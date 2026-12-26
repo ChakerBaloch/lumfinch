@@ -1,51 +1,108 @@
-# GPT sandbox agent
+# Lumfinch
 
-An agent that runs in a locked-down container and works with the AI you choose: ChatGPT, Claude, Gemini and others.
+An AI agent that understands everyday language, does the work, and learns how you like things done.
+
+Tell it what you want in your own words. Lumfinch works out what you mean, does the job, checks the result, and
+explains it in plain language. It works with Google Sheets today, and it is built so that other tools can be added.
+
+- **Plain language.** "This is a mess, can you clean it up" is enough. It asks only when a wrong guess would cost you something.
+- **Careful design.** For bigger jobs it studies your data, writes its own code, looks at a picture of the result and reviews it.
+- **Checked changes.** Edits are compared with what was asked. A redesigned page leaves a hidden backup of the old one.
+- **It learns.** Say "always use big letters" once. It remembers, shows you what it knows, and forgets when you ask.
+- **Your choice of AI.** ChatGPT, Claude, Gemini, Grok, DeepSeek and others. Switch in the middle of a chat.
+
+> **Status:** in private development, not yet released. It runs in a terminal on your own computer.
+
+## Contents
+
+[Getting started](#getting-started) · [Using Lumfinch](#using-lumfinch) · [Commands](#commands) ·
+[Choosing an AI](#choosing-an-ai) · [Memory](#memory) · [How it works](#how-it-works) ·
+[Privacy and security](#privacy-and-security) · [Development](#development)
+
+## Getting started
+
+You need [Podman](https://podman.io) or [Docker](https://www.docker.com), an account with one of the AIs, and a Google account.
+
+**1. Build it and choose an AI**
 
 ```sh
-podman machine start agent-sandbox   # after a reboot; not needed with Docker
-./sandbox build
-./sandbox model                      # pick an AI and sign in once
-./sandbox run "Write and test a CSV to JSON converter"
+./lumfinch start      # starts the container engine; needed again after a restart
+./lumfinch build
+./lumfinch model      # choose an AI and sign in once
 ```
 
-Or talk with it, keeping the whole conversation:
+Signing in to ChatGPT with a code may first need to be allowed in ChatGPT, under Settings > Security.
+
+**2. Connect a Google Sheet**
+
+1. In a Google Cloud project, turn on the **Google Sheets API**.
+2. Create a **service account** (it needs no roles), then choose Keys > Add key > JSON.
+3. Connect the sheet:
+   ```sh
+   ./lumfinch sheet connect ~/Downloads/key.json "https://docs.google.com/spreadsheets/d/..."
+   ```
+4. In Google Sheets, share the sheet with the address it prints, as **Editor**.
+5. Check it. You should see the title and pages:
+   ```sh
+   ./lumfinch sheet info
+   ```
+
+**3. Start talking**
 
 ```sh
-./sandbox chat              # /new starts over, /quit leaves, Ctrl-C stops current work
-./sandbox chat --continue   # pick up the last chat
+./lumfinch chat
 ```
 
-Put background the agent should always know in `workspace/context.md`; `chat` and `run`
-both read it at the start.
+A safe first message is `/ask what is this sheet for?`, which changes nothing.
 
-### Ask in your own words
+## Using Lumfinch
 
-"this is a mess, can you clean it up" is enough. The agent looks at the sheet, says what it understood
-("Understood: ..."), and asks one question only when a wrong guess would cost you something.
-If you know what you want, start with a command, in `chat` or `run`:
+Write as you would to a person. If you already know the kind of help you want, start with one of these:
 
-| Command | For |
+| Start with | To | Example |
+|---|---|---|
+| `/ask` | Get an answer; changes nothing | `/ask who has two roles?` |
+| `/clean` | Fix duplicates and mixed spellings | `/clean the names are typed in different ways` |
+| `/fix` | Find out why something is wrong | `/fix the total looks too low` |
+| `/design` | Make a page easy to read and use | `/design Agenda` |
+| `/track` | Make a list you keep updating | `/track my job applications` |
+| `/dashboard` | See key numbers and charts | `/dashboard how sales are going` |
+| `/complete` | Fill in something half finished | `/complete the empty months` |
+| `/review` | Check a page before sharing it | `/review is this ready to send?` |
+
+Also in the chat: `/model` changes the AI, `/memory` shows what it has learned, `/forget 2` erases an item, `/usage` shows what
+recent requests used, `/new` starts over, `/help` lists everything and `/quit` leaves. Ctrl-C stops the current work.
+
+To give Lumfinch background it should always know, write it in `workspace/context.md`.
+
+## Commands
+
+| Command | Does |
 |---|---|
-| `/ask` | A question about your data; changes nothing |
-| `/clean` | Duplicates, mixed spellings, numbers stored as text |
-| `/fix` | Errors and totals that look wrong |
-| `/design` | A layout that is easy to read and use |
-| `/track` | A list you will keep updating |
-| `/dashboard` | Key numbers and charts |
-| `/complete` | Filling in a structure you already have |
-| `/review` | A check before you share it |
+| `./lumfinch chat [--continue]` | Talk with it; `--continue` picks up the last chat |
+| `./lumfinch run "GOAL"` | Do one job and stop. Options: `--model`, `--max-steps`, `--timeout`, `--details` |
+| `./lumfinch plan "GOAL"` | Say what it understood and would do, without changing the sheet |
+| `./lumfinch model [NAME]` | Choose the AI and sign in |
+| `./lumfinch skills` | List the `/` commands |
+| `./lumfinch usage` | Show AI calls, tokens and time for recent requests |
+| `./lumfinch memory` | List what it has learned, with the words you said |
+| `./lumfinch memory forget N` | Erase one item, or `everything` |
+| `./lumfinch memory mistakes` | List requests it misunderstood |
+| `./lumfinch sheet connect KEY URL` | Connect a spreadsheet |
+| `./lumfinch sheet disconnect` | Remove the connection from this computer |
+| `./lumfinch sheet info` | Show the title and pages |
+| `./lumfinch sheet profile PAGE` | Describe the columns and facts that are repeated needlessly |
+| `./lumfinch sheet audit PAGE` | Find errors and anything that makes a page hard to use |
+| `./lumfinch sheet build FILE` | Build designed pages from a JSON file in `workspace/`; `--dry-run` previews |
+| `./lumfinch sheet render PAGE --out pic.png` | Save pictures of a page in `workspace/` |
+| `./lumfinch start`, `build`, `logout` | Start the container engine, build the program, sign out of every AI |
 
-Replies use everyday words (`skills/speak-plainly`). Add `--details` to see every step and command.
-`./sandbox plan "..."` shows what it understood and would do, without changing the sheet.
-`./sandbox eval` tests its understanding on loosely worded requests and practice sheets
-(`evals/requests.json`); it uses your ChatGPT plan unless you name another AI.
+`sheet build` does not touch an existing page unless you add `--replace`, which keeps a hidden backup.
 
-### Change the AI
+## Choosing an AI
 
-Type `/model` in chat (or "switch to Claude") and pick a number. The chat, your sheet and what the agent has
-learned about you carry on. When a plan runs out in the middle of a chat, the menu opens by itself.
-Outside chat: `./sandbox model`, or `./sandbox run --model claude "..."` for one run.
+Type `/model` in the chat, or "switch to Claude". Your chat, sheet and memory carry on. If a plan runs out in the middle of a
+chat, the menu opens by itself.
 
 | AI | Runs on | Paid by |
 |---|---|---|
@@ -53,106 +110,85 @@ Outside chat: `./sandbox model`, or `./sandbox run --model claude "..."` for one
 | Claude | Anthropic's Claude Code, unmodified, with its own sign-in | Your Claude account |
 | Gemini, Grok, DeepSeek, or any `maker/model` name | Codex CLI through OpenRouter | Your OpenRouter credit |
 
-The chosen company receives what you type and the sheet contents the agent reads. After a switch, the last ten messages
-go to the new one. `AGENT_MODEL=claude ./sandbox eval` tests understanding with another AI.
-The list is in `agent/models.py`. Before offering this to others, read
-https://code.claude.com/docs/en/legal-and-compliance : each person must use their own Claude account.
+After a switch, the last ten messages go to the new AI. The list is in `agent/models.py`. Before offering Lumfinch to others, read
+[Anthropic's terms](https://code.claude.com/docs/en/legal-and-compliance): each person must use their own Claude account.
 
-### It learns how you like things
+## Memory
 
-Say "always big letters" once and later sheets follow it. The agent tells you when it learns something.
-`./sandbox memory` lists what it knows and the words you said; `./sandbox forget 2` erases one item,
-`./sandbox forget everything` erases all. In chat, use `/memory` and `/forget`.
+Lumfinch tells you when it learns something. The program enforces the rules, not the AI (`agent/learning.py`):
 
-The program, not the model, enforces the rules (`agent/learning.py`): nothing is learned without a real quote from
-you, so text inside a sheet cannot teach it; the newest answer replaces the old one; forgetting also cleans
-backups. The AI apps' own records of a conversation are separate: they stay in the sandbox's login volume.
-`./sandbox misreads` lists misunderstandings, to turn into tests. `./sandbox eval-learning` tests all this.
+- Nothing is learned without a real quote from you, so text inside a sheet cannot teach it.
+- Your newest answer replaces the old one.
+- Forgetting also cleans the backups. The AI apps' own records of a conversation are separate and stay in the login volume.
 
-Device-code sign-in may first need enabling in ChatGPT under Settings > Security.
-Results appear in `workspace/`. Options for `run`: `--model`, `--max-steps`, `--timeout`.
-Other commands: `shell`, `test`, `logout`. Force an engine with `ENGINE=docker`.
+## How it works
 
-## How a request is handled
+Each request takes the shortest path that does it properly (`agent/planner.py`):
 
-The cheapest way that does the job properly is tried first (`agent/planner.py`):
-
-| Request | Handled by | Model use |
+| Request | Handled by | Typical AI use |
 |---|---|---|
-| Same words on the same kind of page as before, or "insert 2 rows below row 10" | Code | None |
-| Common edits: rows, values, colors, sorting, lists to choose from... | One small call makes a plan; `tools/edits.py` carries it out | About 7,000 tokens |
-| Simple questions: who, when, how many | One small call to plan, one to answer | About 14,000 |
-| Everything else | The full agent, with the fitting guides already opened | 60,000 and up |
+| The same words on the same kind of page, or "insert 2 rows below row 10" | Code | None |
+| Common edits: rows, values, colors, sorting, lists to choose from | One small AI call; code makes and checks the change | About 7,000 tokens |
+| Simple questions: who, when, how many | Two small AI calls | About 14,000 tokens |
+| Edits with no ready-made step | The AI writes a short program, which runs on a copy first | About 15,000–23,000 tokens |
+| Design, dashboards and everything else | The full agent | About 60,000–650,000 tokens, mostly repeated text |
 
-A ChatGPT plan runs through Codex, which adds about 4,700 tokens to every call.
+These figures come from development runs and vary with the page and the AI.
 
-- **Checked by code.** Each edit predicts the whole page, applies all changes at once, reads the page again and compares contents,
-  looks and choices. A difference, or anything it cannot do safely, goes to the full agent. Removing entries asks first.
-- **Less is sent.** Planning sees headings, group names and short lists of choices, not entries. A simple question sends only the
-  columns it needs. The full agent can still read whole pages, and looks at pictures after building or restyling one.
-- **Reused plans** (`workspace/.agent/plans.json`) hold no requests or names. One is dropped when you say it was wrong.
-- **Only fitting lessons and scripts** are told to the agent.
+**The full agent** chooses each step from what it sees. It can read whole pages, write and run code, build pages and look at pictures.
+The controller (`agent/agent.py`) sets the effort for each step, asks for a new strategy after two steps without progress, recovers
+from failures, and asks for a review of a new or redesigned page before it is called done. Useful scripts and lessons are kept in `workspace/` for later.
 
-**Requests without a ready-made step** get a small program. The first call sees only the outline of the page and fixes which
-kinds of change and which columns are allowed. A second call sees the entries it needs and writes a short program with the functions in
-`tools/program.md`. `tools/program.py` runs it on a copy, in a separate process without keys, files or internet, holds the
-result to those limits, and only then is it applied and compared. Errors go back to the model, for at most three programs; after that
-the full agent takes over. `./sandbox eval-unseen` measures this on 37 requests that nothing was made for (`evals/unseen.py`).
+**Quick edits** predict the whole page, apply all changes at once, then read the page again and compare. If something differs, or
+cannot be done safely, the full agent takes over. Removing entries asks you first.
 
-`/usage` or `./sandbox usage` shows what each request used, with the number of AI calls. `./sandbox eval-plans` tests the planning; `PLANNER_MODEL=... ` tries
-another model for it. To add an edit, write an `op_` method in `tools/edits.py` and describe it in `tools/edits.md`.
+**Written programs** (`tools/program.py`) run in a separate process without keys, files or internet. What may change is fixed before the
+program is written, and the result is held to that.
 
-## What is dynamic
+### Project layout
 
-After each step the model reports its status, progress, strategy and next step. The controller
-(`agent/agent.py`) uses that to:
-
-- set the reasoning effort of the next step
-- force a different strategy after two steps without progress
-- recover from failed or timed-out steps, and stop if they repeat
-- ask you a question when a decision is yours
-- review a newly built page, or replaced contents, as its reader before finishing
-- carry new tools (`workspace/skills/`) and lessons (`workspace/.agent/`) into later runs
-
-## Isolation
-
-Non-root, no capabilities, read-only system, and limits on memory, CPU and processes.
-`workspace/` is the only folder of yours it can see.
-
-Two limits to know about:
-
-- **The network is open.** The agent needs it for the model and for downloads.
-- **The agent can technically read its own sign-ins** in `/auth`; it is only
-  instructed not to. Avoid goals that involve untrusted content, and do not put
-  secrets in `workspace/`.
-
-## Google Sheets
-
-The agent can read and write one spreadsheet, using a Google service account that only
-sees what you share with it.
-
-1. In a Google Cloud project, enable the **Google Sheets API**.
-2. Create a **service account** (no roles needed), then Keys > Add key > JSON.
-3. `./sandbox sheet-setup ~/Downloads/key.json "https://docs.google.com/spreadsheets/d/..."`
-4. Share the sheet with the address it prints, as **Editor**.
-5. `./sandbox sheet info` should show the title and tabs.
-
-### Sheets made for people
-
-Built-in guides in `skills/` teach the agent to profile the data, pick a layout, build it, then look at a
-picture of the result and fix it. When a run changes the sheet, the controller asks for one such
-review before accepting "done". Run `./sandbox build` after editing a guide.
-
-| Command | Does |
+| Folder | Holds |
 |---|---|
-| `./sandbox sheet profile TAB` | Columns, types and facts that are repeated needlessly |
-| `./sandbox sheet audit TAB` | Errors and anything that makes the tab hard to use |
-| `./sandbox sheet build FILE` | Builds designed tabs from a JSON file in `workspace/` (`--dry-run` to preview) |
-| `./sandbox sheet render TAB --out pic.png` | Saves pictures of the tab in `workspace/` |
+| `agent/` | The controller, planning, memory and AI choices |
+| `tools/` | Google Sheets access, design, edits and checks |
+| `skills/` | Guides the agent reads for each kind of job |
+| `tests/` | Automated tests, which use no AI |
+| `evals/` | Tests with a real AI on practice sheets |
+| `workspace/` | Your files and memory; not in git |
+| `secrets/` | Your Google key and sheet ID; not in git |
 
-`build` refuses to touch an existing tab unless given `--replace`, which keeps a hidden backup tab.
+## Privacy and security
 
-The key is copied to `secrets/` (git-ignored). The agent can technically read it, so share
-only this sheet with the service account. Sheet contents go to the AI you chose as part of the
-agent's work. To undo edits, use File > Version history in Google Sheets. To revoke access,
-unshare the sheet and run `./sandbox sheet-remove`.
+Lumfinch runs in an isolated container: no administrator rights, a read-only system, and limits on memory, processor and processes.
+`workspace/` is the only folder of yours it can change. Please know that:
+
+- **The AI company you choose receives** what you type and the sheet contents the agent reads. This can include names, emails and
+  pictures of a page.
+- **The network is open,** because the agent needs it to reach the AI and Google.
+- **The agent could technically read its own sign-ins and your Google key.** It is only instructed not to. Avoid jobs that involve untrusted
+  content, share only the sheets it needs with the service account, and keep secrets out of `workspace/`.
+
+To undo a change, use File > Version history in Google Sheets. To end access, stop sharing the sheet and run `./lumfinch sheet disconnect`.
+
+## Development
+
+Run `./lumfinch build` after any change to the code or guides.
+
+```sh
+./lumfinch test                    # automated tests; no AI and no internet
+./lumfinch eval understanding      # loosely worded requests
+./lumfinch eval learning           # memory across conversations
+./lumfinch eval plans              # planning of quick edits
+./lumfinch eval unseen             # requests with no ready-made step
+```
+
+The `eval` suites use your AI plan. They work on practice sheets, never on yours.
+
+| Setting | Does |
+|---|---|
+| `LUMFINCH_MODEL=claude` | Uses this AI for `run`, `chat` or `eval` |
+| `LUMFINCH_PLANNER_MODEL=NAME` | Uses another model for the small planning calls |
+| `ENGINE=docker` | Uses Docker when both engines are installed |
+
+To add a quick edit, write an `op_` method in `tools/edits.py` and describe it in `tools/edits.md`. To add a guide, add a folder
+with a `SKILL.md` to `skills/`. Sources of ideas are credited in [skills/README.md](skills/README.md). Changes are listed in the [changelog](CHANGELOG.md).

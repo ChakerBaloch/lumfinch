@@ -100,7 +100,7 @@ def ask(prompt):
 
 def pick_model(workspace, wanted=None):
     """The AI to use: the one asked for, else the saved one, else ChatGPT if signed in, else ask."""
-    wanted = wanted or os.environ.get("AGENT_MODEL")
+    wanted = wanted or os.environ.get("LUMFINCH_MODEL")
     if wanted:
         choice = models.choose(ask, text=wanted)
     else:
@@ -109,7 +109,7 @@ def pick_model(workspace, wanted=None):
             choice = models.choose(ask)
             if choice:
                 models.save(workspace, choice)
-    return choice or sys.exit("No AI is signed in. In a terminal, run: ./sandbox model")
+    return choice or sys.exit("No AI is signed in. In a terminal, run: ./lumfinch model")
 
 
 # --- One step -------------------------------------------------------------
@@ -151,10 +151,10 @@ def run_plan(prompt, workspace, model, timeout=60, instructions=planner.INSTRUCT
     return plan, error
 
 
-def calls_made(cmd, thread, turns):
-    """Model calls in this turn. Codex writes them to its own record of the conversation."""
+def calls_made(cmd, thread, seen):
+    """Model calls in this turn. Claude Code names each one in its output; Codex writes them to its own record of the conversation."""
     if cmd[0] != "codex" or "--ephemeral" in cmd or not thread:
-        return turns
+        return max(1, len(seen))
     try:
         record = next((models.AUTH / "sessions").rglob(f"*{thread}*.jsonl")).read_text(errors="replace")
     except (StopIteration, OSError):
@@ -166,7 +166,7 @@ def run_turn(command, prompt, workspace, thread, model, timeout, schema_file, st
     fd, out = tempfile.mkstemp(suffix=".json")
     os.close(fd)
     cmd, env = command(out)
-    start, used, ran, turns = time.time(), {}, 0, 1
+    start, used, ran, seen = time.time(), {}, 0, set()
 
     answer = ""
     errors, timed_out = [], threading.Event()
@@ -196,7 +196,7 @@ def run_turn(command, prompt, workspace, thread, model, timeout, schema_file, st
                     continue
                 found = models.read_event(event) if isinstance(event, dict) else {"commands": []}
                 thread, answer = found.get("thread") or thread, found.get("report") or answer
-                turns = found.get("turns") or turns
+                seen |= {found["call"]} if found.get("call") else set()
                 used, ran = found.get("usage") or used, ran + len(found["commands"])
                 if found.get("error"):
                     errors.append(found["error"])
@@ -211,7 +211,7 @@ def run_turn(command, prompt, workspace, thread, model, timeout, schema_file, st
             proc.stdout.close()
         stderr.seek(0)
         tail = stderr.read()[-800:].strip()
-    log_usage(workspace, thread if stage == "agent" and cmd[0] == "codex" else None, stage=stage, calls=calls_made(cmd, thread, turns), ai=(model or models.CHOICES[0]).key, seconds=round(time.time() - start, 1), commands=ran, **used)
+    log_usage(workspace, thread if stage == "agent" and cmd[0] == "codex" else None, stage=stage, calls=calls_made(cmd, thread, seen), ai=(model or models.CHOICES[0]).key, seconds=round(time.time() - start, 1), commands=ran, **used)
 
     try:
         text = answer or Path(out).read_text()
@@ -515,7 +515,7 @@ class Session:
     def out_of_credit(self):
         self.used_up = True
         print(f"\nYou have used up your {(self.model or models.CHOICES[0]).name} allowance for now. It comes back later, or you can use "
-              "another AI" + ("." if self.chat else ": ./sandbox model"))
+              "another AI" + ("." if self.chat else ": ./lumfinch model"))
 
     def pursue(self, goal):
         """Work until the goal or message is dealt with. Returns True if done."""
@@ -563,7 +563,7 @@ class Session:
                     return False
                 if failures >= FAILURE_LIMIT:
                     print(f"{name} is not working right now. You may have reached its limit, or need to sign in again.\n"
-                          f"To use another AI, {'type /model' if self.chat else 'run ./sandbox model'}.")
+                          f"To use another AI, {'type /model' if self.chat else 'run ./lumfinch model'}.")
                     return False
                 # The model may not have seen the message, so repeat it.
                 message += f"\n\nThe previous attempt failed: {error}\nTry again with a smaller step."
@@ -581,7 +581,7 @@ class Session:
                 if news and news.startswith("Forgotten"):
                     self.history = [[words, "(not finished)"]]     # or the next AI would hear of it
                 if news:
-                    how = "Type /memory" if self.chat else "Use ./sandbox memory"
+                    how = "Type /memory" if self.chat else "Use ./lumfinch memory"
                     print(f"\n{news}" + ("" if news.startswith("Forgotten") else f"\n({how} to see or undo what I remember.)"))
             if report["understanding"].strip() not in ("", self.understanding):
                 self.understanding = report["understanding"].strip()
@@ -626,7 +626,7 @@ class Session:
 
 def open_learning(workspace):
     (workspace / ".agent").mkdir(exist_ok=True)
-    return Learning(workspace / ".agent" / "learning.db", os.environ.get("AGENT_PERSON", "me"), os.environ.get("SHEET_ID", ""))
+    return Learning(workspace / ".agent" / "learning.db", os.environ.get("LUMFINCH_PERSON", "me"), os.environ.get("SHEET_ID", ""))
 
 
 def memory_command(learning, text=""):
@@ -737,11 +737,11 @@ def chat(workspace, resume=False, **options):
             print("\n(stopped; type /quit to leave)")
         if session.thread:
             saved.write_text(json.dumps({"thread": session.thread, "model": session.model.key}))
-    print("\nBye. Pick this up later with: ./sandbox chat --continue")
+    print("\nBye. Pick this up later with: ./lumfinch chat --continue")
 
 
 def main():
-    p = argparse.ArgumentParser(prog="sandbox run", description=__doc__)
+    p = argparse.ArgumentParser(prog="lumfinch run", description=__doc__)
     p.add_argument("goal", nargs="*", help="what to achieve; leave out for a prompt")
     p.add_argument("--model", help="AI for this run only: chatgpt, claude, gemini... or an exact model name")
     p.add_argument("--max-steps", type=int, default=15)
@@ -750,7 +750,7 @@ def main():
     p.add_argument("--commands", action="store_true", help=argparse.SUPPRESS)
     p.add_argument("--memory", nargs="?", const="", help=argparse.SUPPRESS)
     p.add_argument("--usage", action="store_true", help=argparse.SUPPRESS)
-    p.add_argument("--misreads", action="store_true", help=argparse.SUPPRESS)
+    p.add_argument("--mistakes", action="store_true", help=argparse.SUPPRESS)
     p.add_argument("--details", action="store_true", help="show every step and command")
     p.add_argument("--chat", action="store_true", help=argparse.SUPPRESS)
     p.add_argument("--continue", dest="resume", action="store_true", help="resume the last chat")
@@ -768,7 +768,7 @@ def main():
     if args.usage:
         show_usage(Path.cwd(), 30)
         return 0
-    if args.misreads:
+    if args.mistakes:
         print(json.dumps(open_learning(Path.cwd()).misreads(), indent=1, ensure_ascii=False))
         return 0
 

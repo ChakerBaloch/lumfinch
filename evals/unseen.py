@@ -151,7 +151,7 @@ def one(case):
         edits.apply, agent.ask = apply, lambda q, *_: final.update(asked=True) or ""
         agent.DETAILS = True
         agent.Session.pursue = lambda self, *a, **k: final.update(agent=True) or True
-        session = agent.Session(ws, agent.models.find(os.environ.get("AGENT_MODEL") or "chatgpt"))
+        session = agent.Session(ws, agent.models.find(os.environ.get("LUMFINCH_MODEL") or "chatgpt"))
         session.planner = agent.planner.Planner(fixture.FixtureSheet(ws / "sheet.json"), ws / ".agent" / "plans.json")
         try:
             session.handle(words)

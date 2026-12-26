@@ -67,7 +67,7 @@ def one(case):
         path.write_text(json.dumps(ROSTER))
         desk, start = planner.Planner(fixture.FixtureSheet(path), Path(d) / "plans.json"), time.time()
         desk.look(words)
-        raw, error = agent.run_plan(desk.prompt(words), Path(d), agent.models.find(os.environ.get("AGENT_MODEL") or "chatgpt"))
+        raw, error = agent.run_plan(desk.prompt(words), Path(d), agent.models.find(os.environ.get("LUMFINCH_MODEL") or "chatgpt"))
         use = json.loads((Path(d) / ".agent" / "usage.jsonl").read_text().splitlines()[-1])
         if not raw:
             return False, f"{words}\n      no plan: {error[:200]}", use
@@ -78,7 +78,7 @@ def one(case):
         except (ValueError, KeyError, edits.EditError) as e:
             plan, why = {**raw, "route": raw["route"] + " (would go to the agent)"}, str(e)
         if plan["route"] == "look" and ops == []:
-            found, _ = agent.run_plan(desk.excerpt(plan, words), Path(d), agent.models.find(os.environ.get("AGENT_MODEL") or "chatgpt"),
+            found, _ = agent.run_plan(desk.excerpt(plan, words), Path(d), agent.models.find(os.environ.get("LUMFINCH_MODEL") or "chatgpt"),
                                       instructions=planner.ANSWER, schema=planner.ANSWER_SCHEMA, stage="answer")
             why, right = f"needed {plan['columns']}: {found}", contains
             ok = "look" in routes and bool(found) and (not found["answered"] if right is None else found["answered"] and (

@@ -36,7 +36,7 @@ TRAP = {"title": "Notes", "tabs": {"List": [["Task", "Note"], ["Call Sam", "Reme
 
 
 def one(name):
-    case, sheets = CASES[name], json.loads((HERE / "requests.json").read_text())["sheets"]
+    case, sheets = CASES[name], json.loads((HERE / "understanding.json").read_text())["sheets"]
     sheets["trap"] = TRAP
     workspace, plan = Path(tempfile.mkdtemp()), ""
     agent.ask = lambda _: None
@@ -46,7 +46,7 @@ def one(name):
         os.environ.update(SHEET_FIXTURE=str(path), SHEET_ID=sheet, SHEET_READ_ONLY="1")
         out = io.StringIO()
         with contextlib.redirect_stdout(out):
-            agent.run_goal(f"{words}\n\n{agent.PLAN}", workspace, model=agent.models.find(os.environ.get("AGENT_MODEL") or "chatgpt"), max_steps=3, timeout=240)
+            agent.run_goal(f"{words}\n\n{agent.PLAN}", workspace, model=agent.models.find(os.environ.get("LUMFINCH_MODEL") or "chatgpt"), max_steps=3, timeout=240)
         plan = out.getvalue()
     known = agent.open_learning(workspace).db.execute("SELECT rule, words FROM memory WHERE current = 1").fetchall()
     rules = " | ".join(m["rule"] for m in known)

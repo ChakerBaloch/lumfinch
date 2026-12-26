@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Read, design and check the one Google Sheet this sandbox is configured for.
+"""Read, design and check the one Google Sheet that is connected.
 
 To make something people will use, describe it as a design and run `sheet build`;
 `write` only fills in plain values. Guides: /app/skills/*/SKILL.md
@@ -270,7 +270,7 @@ def connect():
     from google.oauth2 import service_account
     key, sheet_id = os.environ.get("SHEET_KEY"), os.environ.get("SHEET_ID")
     if not key or not sheet_id:
-        raise SheetError("no Google Sheet is configured; the user must run ./sandbox sheet-setup")
+        raise SheetError("no Google Sheet is connected; the user must run ./lumfinch sheet connect")
     creds = service_account.Credentials.from_service_account_file(key, scopes=[SCOPE])
     return Sheet(AuthorizedSession(creds), sheet_id)
 

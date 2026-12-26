@@ -195,7 +195,7 @@ PLANNER = {"chatgpt": "gpt-6.1-terra", "claude": "haiku"}
 
 def plan_command(choice, schema, out, instructions):
     """One small call without any tools. The instructions never change, so the company can cache them."""
-    model = os.environ.get("PLANNER_MODEL") or PLANNER.get(choice.via, choice.model)
+    model = os.environ.get("LUMFINCH_PLANNER_MODEL") or PLANNER.get(choice.via, choice.model)
     if choice.via == "claude":
         return ["claude", "-p", "--output-format", "stream-json", "--verbose", "--json-schema", schema.read_text(), "--effort", "low",
                 "--model", model, "--system-prompt-file", str(instructions), "--tools", "", "--setting-sources", "",
@@ -207,7 +207,7 @@ def plan_command(choice, schema, out, instructions):
 
 def command(choice, schema, out, thread, effort):
     """The command line for one step, and its environment. The prompt goes to its input."""
-    # The container is the sandbox, so neither app's own approvals are needed.
+    # The container isolates the agent, so neither app's own approvals are needed.
     if choice.via == "claude":
         cmd = ["claude", "-p", "--output-format", "stream-json", "--verbose", "--json-schema", schema.read_text(),
                "--effort", effort, "--dangerously-skip-permissions", "--setting-sources", "", "--strict-mcp-config"]
@@ -242,6 +242,9 @@ def read_event(event):
     elif kind == "system" and event.get("subtype") == "init":
         found["thread"] = event.get("session_id")
     elif kind == "assistant":
+        message = event.get("message") or {}
+        if message.get("model") != "<synthetic>":      # the app's own filler, not an answer from the model
+            found["call"] = message.get("id")
         for part in (event.get("message") or {}).get("content") or []:
             if isinstance(part, dict) and part.get("type") == "tool_use" and part.get("name") != "StructuredOutput":
                 given = part.get("input") or {}
@@ -251,7 +254,6 @@ def read_event(event):
         cached = u.get("cache_read_input_tokens", 0)
         found["usage"] = {"input": u.get("input_tokens", 0) + u.get("cache_creation_input_tokens", 0) + cached, "cached": cached,
                           "output": u.get("output_tokens", 0)}
-        found["turns"] = event.get("num_turns")
         if event.get("structured_output") is not None:
             found["report"] = json.dumps(event["structured_output"])
         if event.get("is_error") or "report" not in found:

@@ -3,7 +3,7 @@
 
 Automatic checks: did it open a guide that fits, did it ask only when it should, and in plain words?
 Whether the reading itself is right is for a person to judge: compare `understood` with `want`.
-Uses your ChatGPT plan, or the AI named in AGENT_MODEL: one to three model calls per case.
+Uses your ChatGPT plan, or the AI named in LUMFINCH_MODEL: one to three model calls per case.
 """
 import argparse
 import contextlib
@@ -32,12 +32,12 @@ JARGON = re.compile(r"\b(tabs?|worksheets?|dropdowns?|check ?box(es)?|formulas?|
                     r"conditional|null|boolean|audit|preview|column [A-Z]|(?!Q[1-4]\b)[A-Z]{1,2}\d+|stored as text)\b")
 
 
-MODEL = agent.models.find(os.environ.get("AGENT_MODEL") or "chatgpt")
+MODEL = agent.models.find(os.environ.get("LUMFINCH_MODEL") or "chatgpt")
 
 
 def one(case):
     """Run a single case in this process and print its result as JSON."""
-    data = json.loads((HERE / "requests.json").read_text())
+    data = json.loads((HERE / "understanding.json").read_text())
     case = next(c for c in data["cases"] if c["name"] == case)
     workspace = Path(tempfile.mkdtemp())
     sheet = workspace.parent / f"{workspace.name}.json"
@@ -78,7 +78,7 @@ def main():
     a = p.parse_args()
     if a.one:
         return one(a.one)
-    names = [c["name"] for c in json.loads((HERE / "requests.json").read_text())["cases"]]
+    names = [c["name"] for c in json.loads((HERE / "understanding.json").read_text())["cases"]]
     waiting, running, passed, total = [n for n in names if not a.names or n in a.names], [], 0, 0
     if not waiting:
         sys.exit(f"cases: {', '.join(names)}")

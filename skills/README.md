@@ -1,6 +1,6 @@
 # Built-in skills
 
-Guides the agent reads when a goal calls for them. They are part of the image, so run `./sandbox build`
+Guides the agent reads when a goal calls for them. They are part of the image, so run `./lumfinch build`
 after editing one. The agent's own scripts are separate, in `workspace/skills/`.
 
 The text and code here are original. Ideas came from:
