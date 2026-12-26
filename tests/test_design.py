@@ -112,3 +112,22 @@ class DesignTest(unittest.TestCase):
                 parts = design.split(widths, n)
                 self.assertEqual(len(parts), n)
                 self.assertEqual([c for a, b in parts for c in range(a, b)], list(range(len(widths))))
+
+    def test_tables_leave_room_for_people(self):
+        def grid(*blocks):
+            _, req = compile_(page(*blocks))
+            return next(r["updateSheetProperties"]["properties"]["gridProperties"] for r in req if "updateSheetProperties" in r), req
+        g, req = grid(table())
+        self.assertFalse(g["hideGridlines"])
+        self.assertEqual(g["columnCount"], 5)
+        self.assertNotIn("backgroundColorStyle", cell(req, 1, 0)["userEnteredFormat"])
+        self.assertTrue(grid({"type": "title", "text": "T"})[0]["hideGridlines"])
+
+    def test_combo_puts_the_last_measure_on_the_right(self):
+        b = table()
+        b["columns"].append({"name": "Rate", "type": "percent"})
+        b["rows"] = [["a", 1, 0.5], ["b", 2, 0.7]]
+        chart = {"kind": "combo", "title": "c", "table": "t", "x": "Item", "y": ["Cost", "Rate"]}
+        _, req = compile_(page(b, {"type": "charts", "items": [chart]}))
+        series = next(r["addChart"]["chart"]["spec"]["basicChart"]["series"] for r in req if "addChart" in r)
+        self.assertEqual([(s["type"], s["targetAxis"]) for s in series], [("COLUMN", "LEFT_AXIS"), ("LINE", "RIGHT_AXIS")])

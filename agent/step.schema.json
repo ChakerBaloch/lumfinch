@@ -1,15 +1,122 @@
 {
   "type": "object",
   "additionalProperties": false,
-  "required": ["status", "summary", "made_progress", "strategy", "next_step", "next_effort", "lesson", "question"],
+  "required": [
+    "status",
+    "understanding",
+    "summary",
+    "made_progress",
+    "strategy",
+    "next_step",
+    "next_effort",
+    "lesson",
+    "question",
+    "corrected",
+    "learned"
+  ],
   "properties": {
-    "status": {"type": "string", "enum": ["continue", "ask_user", "done", "blocked"]},
-    "summary": {"type": "string", "description": "What this step did and the evidence that it worked. When done, the final answer."},
-    "made_progress": {"type": "boolean"},
-    "strategy": {"type": "string", "description": "Current approach, revised if the evidence calls for it."},
-    "next_step": {"type": "string", "description": "The next concrete step, or empty."},
-    "next_effort": {"type": "string", "enum": ["low", "medium", "high"], "description": "How much reasoning the next step needs."},
-    "lesson": {"type": "string", "description": "A reusable fact worth remembering in future runs, or empty."},
-    "question": {"type": "string", "description": "Question for the user when status is ask_user, else empty."}
+    "status": {
+      "type": "string",
+      "enum": [
+        "continue",
+        "ask_user",
+        "done",
+        "blocked"
+      ]
+    },
+    "understanding": {
+      "type": "string",
+      "description": "What the user wants, what stays untouched and any assumption that matters: at most three short sentences in their language. Repeat it unchanged unless your reading changes."
+    },
+    "summary": {
+      "type": "string",
+      "description": "What this step did and the evidence that it worked. When done, the final answer."
+    },
+    "made_progress": {
+      "type": "boolean"
+    },
+    "strategy": {
+      "type": "string",
+      "description": "Current approach, revised if the evidence calls for it."
+    },
+    "next_step": {
+      "type": "string",
+      "description": "The next concrete step, or empty."
+    },
+    "next_effort": {
+      "type": "string",
+      "enum": [
+        "low",
+        "medium",
+        "high"
+      ],
+      "description": "How much reasoning the next step needs."
+    },
+    "lesson": {
+      "type": "string",
+      "description": "A reusable technical fact about the tools, or empty. Never a person's preference; that goes in learned."
+    },
+    "question": {
+      "type": "string",
+      "description": "Question for the user when status is ask_user, else empty."
+    },
+    "corrected": {
+      "type": "boolean",
+      "description": "True only if the user's latest message says you misunderstood or the result is not what they meant."
+    },
+    "learned": {
+      "type": "array",
+      "description": "Lasting preferences the user just showed, usually empty. See the learn-from-people guide.",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "action",
+          "id",
+          "topic",
+          "rule",
+          "words",
+          "scope",
+          "sure"
+        ],
+        "properties": {
+          "action": {
+            "type": "string",
+            "enum": [
+              "learn",
+              "confirm",
+              "forget"
+            ]
+          },
+          "id": {
+            "type": "integer",
+            "description": "Number of the known item to replace, confirm or forget; 0 if new."
+          },
+          "topic": {
+            "type": "string"
+          },
+          "rule": {
+            "type": "string"
+          },
+          "words": {
+            "type": "string",
+            "description": "Exact quote from the user's own message."
+          },
+          "scope": {
+            "type": "string",
+            "enum": [
+              "always",
+              "this_sheet",
+              "this_page",
+              "this_task"
+            ]
+          },
+          "sure": {
+            "type": "boolean",
+            "description": "True if they said it outright, false if you inferred it."
+          }
+        }
+      }
+    }
   }
 }

@@ -1,0 +1,158 @@
+{
+ "type": "object",
+ "additionalProperties": false,
+ "required": [
+  "route",
+  "page",
+  "understanding",
+  "reply",
+  "steps",
+  "question",
+  "guides",
+  "standalone",
+  "corrected",
+  "columns",
+  "allow",
+  "change_columns",
+  "level",
+  "decisions"
+ ],
+ "properties": {
+  "route": {
+   "type": "string",
+   "enum": [
+    "edit",
+    "program",
+    "design",
+    "look",
+    "ask",
+    "reply",
+    "agent"
+   ]
+  },
+  "page": {
+   "type": "string"
+  },
+  "understanding": {
+   "type": "string"
+  },
+  "reply": {
+   "type": "string"
+  },
+  "steps": {
+   "type": "array",
+   "items": {
+    "type": "object",
+    "additionalProperties": false,
+    "required": [
+     "op",
+     "args"
+    ],
+    "properties": {
+     "op": {
+      "type": "string"
+     },
+     "args": {
+      "type": "string"
+     }
+    }
+   }
+  },
+  "question": {
+   "type": "string"
+  },
+  "guides": {
+   "type": "array",
+   "items": {
+    "type": "string",
+    "enum": [
+     "answer-question",
+     "clean-data",
+     "fix-sheet",
+     "design-sheet",
+     "build-tracker",
+     "build-dashboard",
+     "complete-template",
+     "review-sheet",
+     "understand-data",
+     "write-formulas",
+     "learn-from-people"
+    ]
+   }
+  },
+  "standalone": {
+   "type": "boolean"
+  },
+  "corrected": {
+   "type": "boolean"
+  },
+  "columns": {
+   "type": "array",
+   "items": {
+    "type": "string"
+   }
+  },
+  "allow": {
+   "type": "array",
+   "items": {
+    "type": "string",
+    "enum": [
+     "blank_rows",
+     "new_entries",
+     "remove",
+     "order",
+     "values",
+     "formulas",
+     "looks",
+     "columns",
+     "choices"
+    ]
+   }
+  },
+  "change_columns": {
+   "type": "array",
+   "items": {
+    "type": "string"
+   }
+  },
+  "level": {
+   "type": "string",
+   "enum": [
+    "",
+    "redesign",
+    "structure",
+    "visual",
+    "targeted"
+   ]
+  },
+  "decisions": {
+   "type": "array",
+   "items": {
+    "type": "object",
+    "additionalProperties": false,
+    "required": [
+     "what",
+     "keep",
+     "words"
+    ],
+    "properties": {
+     "what": {
+      "type": "string",
+      "enum": [
+       "group",
+       "order",
+       "looks",
+       "title"
+      ]
+     },
+     "keep": {
+      "type": "boolean"
+     },
+     "words": {
+      "type": "string"
+     }
+    }
+   }
+  }
+ }
+}

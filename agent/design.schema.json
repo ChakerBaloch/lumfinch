@@ -1,0 +1,197 @@
+{
+ "type": "object",
+ "additionalProperties": false,
+ "required": [
+  "reader_task",
+  "title",
+  "subtitle",
+  "columns",
+  "group_by",
+  "order_by",
+  "summary",
+  "theme",
+  "reply",
+  "cannot",
+  "letters",
+  "column_order",
+  "asked_for"
+ ],
+ "properties": {
+  "reader_task": {
+   "type": "string"
+  },
+  "title": {
+   "type": "string"
+  },
+  "subtitle": {
+   "type": "string"
+  },
+  "columns": {
+   "type": "array",
+   "items": {
+    "type": "object",
+    "additionalProperties": false,
+    "required": [
+     "name",
+     "role",
+     "importance",
+     "tones"
+    ],
+    "properties": {
+     "name": {
+      "type": "string"
+     },
+     "role": {
+      "type": "string",
+      "enum": [
+       "label",
+       "code",
+       "category",
+       "status",
+       "time",
+       "measure",
+       "flag",
+       "contact",
+       "note"
+      ]
+     },
+     "importance": {
+      "type": "integer",
+      "enum": [
+       1,
+       2,
+       3
+      ]
+     },
+     "tones": {
+      "type": "array",
+      "items": {
+       "type": "object",
+       "additionalProperties": false,
+       "required": [
+        "value",
+        "tone"
+       ],
+       "properties": {
+        "value": {
+         "type": "string"
+        },
+        "tone": {
+         "type": "string",
+         "enum": [
+          "good",
+          "warn",
+          "bad",
+          "info",
+          "neutral"
+         ]
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "group_by": {
+   "type": "array",
+   "items": {
+    "type": "string"
+   }
+  },
+  "order_by": {
+   "type": "array",
+   "items": {
+    "type": "object",
+    "additionalProperties": false,
+    "required": [
+     "column",
+     "descending"
+    ],
+    "properties": {
+     "column": {
+      "type": "string"
+     },
+     "descending": {
+      "type": "boolean"
+     }
+    }
+   }
+  },
+  "summary": {
+   "type": "array",
+   "items": {
+    "type": "object",
+    "additionalProperties": false,
+    "required": [
+     "label",
+     "how",
+     "column",
+     "value"
+    ],
+    "properties": {
+     "label": {
+      "type": "string"
+     },
+     "how": {
+      "type": "string",
+      "enum": [
+       "count",
+       "count_if",
+       "sum",
+       "average",
+       "min",
+       "max"
+      ]
+     },
+     "column": {
+      "type": "string"
+     },
+     "value": {
+      "type": "string"
+     }
+    }
+   }
+  },
+  "theme": {
+   "type": "string",
+   "enum": [
+    "ocean",
+    "forest",
+    "plum",
+    "slate",
+    "amber"
+   ]
+  },
+  "reply": {
+   "type": "string"
+  },
+  "cannot": {
+   "type": "string"
+  },
+  "letters": {
+   "type": "string",
+   "enum": [
+    "normal",
+    "large"
+   ]
+  },
+  "column_order": {
+   "type": "array",
+   "items": {
+    "type": "string"
+   }
+  },
+  "asked_for": {
+   "type": "array",
+   "items": {
+    "type": "string",
+    "enum": [
+     "group_by",
+     "column_order",
+     "order_by",
+     "title"
+    ]
+   }
+  }
+ }
+}

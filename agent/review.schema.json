@@ -1,0 +1,40 @@
+{
+ "type": "object",
+ "additionalProperties": false,
+ "required": [
+  "fine",
+  "choice",
+  "steps"
+ ],
+ "properties": {
+  "fine": {
+   "type": "boolean"
+  },
+  "choice": {
+   "type": "integer"
+  },
+  "steps": {
+   "type": "array",
+   "items": {
+    "type": "object",
+    "additionalProperties": false,
+    "required": [
+     "op",
+     "args"
+    ],
+    "properties": {
+     "op": {
+      "type": "string",
+      "enum": [
+       "style",
+       "width"
+      ]
+     },
+     "args": {
+      "type": "string"
+     }
+    }
+   }
+  }
+ }
+}

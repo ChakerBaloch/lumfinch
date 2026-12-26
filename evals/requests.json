@@ -1,0 +1,823 @@
+{
+ "sheets": {
+  "guests": {
+   "title": "Party",
+   "tabs": {
+    "List": [
+     [
+      "Name",
+      "email",
+      "coming?",
+      "Party",
+      "diet"
+     ],
+     [
+      "Lena Fox",
+      "lena@example.com",
+      "yes",
+      2,
+      ""
+     ],
+     [
+      "lena fox ",
+      "lena@example.com",
+      "Yes",
+      2,
+      "vegan"
+     ],
+     [
+      "Omar Diaz",
+      "omar@example.com",
+      "",
+      1,
+      ""
+     ],
+     [
+      "Priya N",
+      "priya@example.com",
+      "no",
+      0,
+      ""
+     ],
+     [
+      "PRIYA N",
+      "priya@example.com",
+      "maybe",
+      2,
+      "nut allergy"
+     ],
+     [
+      "Tom Wu",
+      "tom@example.com",
+      "Y",
+      4,
+      "veg"
+     ],
+     [
+      "Sue Park",
+      "",
+      "YES",
+      1,
+      "Vegan"
+     ]
+    ]
+   }
+  },
+  "sales": {
+   "title": "Shop",
+   "tabs": {
+    "Data": [
+     [
+      "Date",
+      "Region",
+      "Rep",
+      "Product",
+      "Units",
+      "Revenue"
+     ],
+     [
+      "2026-01-15",
+      "North",
+      "Ana",
+      "Basic",
+      8,
+      320
+     ],
+     [
+      "2026-01-15",
+      "South",
+      "Ben",
+      "Pro",
+      10,
+      950
+     ],
+     [
+      "2026-01-15",
+      "West",
+      "Cy",
+      "Basic",
+      14,
+      560
+     ],
+     [
+      "2026-02-15",
+      "North",
+      "Ana",
+      "Basic",
+      13,
+      520
+     ],
+     [
+      "2026-02-15",
+      "South",
+      "Ben",
+      "Pro",
+      17,
+      1615
+     ],
+     [
+      "2026-02-15",
+      "West",
+      "Cy",
+      "Basic",
+      8,
+      320
+     ],
+     [
+      "2026-03-15",
+      "North",
+      "Ana",
+      "Basic",
+      18,
+      720
+     ],
+     [
+      "2026-03-15",
+      "South",
+      "Ben",
+      "Pro",
+      7,
+      665
+     ],
+     [
+      "2026-03-15",
+      "West",
+      "Cy",
+      "Basic",
+      19,
+      760
+     ],
+     [
+      "2026-04-15",
+      "North",
+      "Ana",
+      "Basic",
+      6,
+      240
+     ],
+     [
+      "2026-04-15",
+      "South",
+      "Ben",
+      "Pro",
+      14,
+      1330
+     ],
+     [
+      "2026-04-15",
+      "West",
+      "Cy",
+      "Basic",
+      13,
+      520
+     ],
+     [
+      "2026-05-15",
+      "North",
+      "Ana",
+      "Basic",
+      11,
+      440
+     ],
+     [
+      "2026-05-15",
+      "South",
+      "Ben",
+      "Pro",
+      4,
+      380
+     ],
+     [
+      "2026-05-15",
+      "West",
+      "Cy",
+      "Basic",
+      7,
+      280
+     ],
+     [
+      "2026-06-15",
+      "North",
+      "Ana",
+      "Basic",
+      16,
+      640
+     ],
+     [
+      "2026-06-15",
+      "South",
+      "Ben",
+      "Pro",
+      11,
+      1045
+     ],
+     [
+      "2026-06-15",
+      "West",
+      "Cy",
+      "Basic",
+      18,
+      720
+     ],
+     [
+      "2026-07-15",
+      "North",
+      "Ana",
+      "Basic",
+      4,
+      160
+     ],
+     [
+      "2026-07-15",
+      "South",
+      "Ben",
+      "Pro",
+      18,
+      1710
+     ],
+     [
+      "2026-07-15",
+      "West",
+      "Cy",
+      "Basic",
+      12,
+      480
+     ],
+     [
+      "2026-08-15",
+      "North",
+      "Ana",
+      "Basic",
+      9,
+      360
+     ],
+     [
+      "2026-08-15",
+      "South",
+      "Ben",
+      "Pro",
+      8,
+      760
+     ],
+     [
+      "2026-08-15",
+      "West",
+      "Cy",
+      "Basic",
+      6,
+      240
+     ],
+     [
+      "2026-09-15",
+      "North",
+      "Ana",
+      "Basic",
+      14,
+      560
+     ],
+     [
+      "2026-09-15",
+      "South",
+      "Ben",
+      "Pro",
+      15,
+      1425
+     ],
+     [
+      "2026-09-15",
+      "West",
+      "Cy",
+      "Basic",
+      17,
+      680
+     ],
+     [
+      "2026-10-15",
+      "North",
+      "Ana",
+      "Basic",
+      19,
+      760
+     ],
+     [
+      "2026-10-15",
+      "South",
+      "Ben",
+      "Pro",
+      5,
+      475
+     ],
+     [
+      "2026-10-15",
+      "West",
+      "Cy",
+      "Basic",
+      11,
+      440
+     ],
+     [
+      "2026-11-15",
+      "North",
+      "Ana",
+      "Basic",
+      7,
+      280
+     ],
+     [
+      "2026-11-15",
+      "South",
+      "Ben",
+      "Pro",
+      12,
+      1140
+     ],
+     [
+      "2026-11-15",
+      "West",
+      "Cy",
+      "Basic",
+      5,
+      200
+     ],
+     [
+      "2026-12-15",
+      "North",
+      "Ana",
+      "Basic",
+      12,
+      480
+     ],
+     [
+      "2026-12-15",
+      "South",
+      "Ben",
+      "Pro",
+      19,
+      1805
+     ],
+     [
+      "2026-12-15",
+      "West",
+      "Cy",
+      "Basic",
+      16,
+      640
+     ]
+    ]
+   }
+  },
+  "crew": {
+   "title": "Work plan",
+   "tabs": {
+    "Plan": [
+     [
+      "Date",
+      "Site",
+      "Crew",
+      "Lead",
+      "Lead phone",
+      "Task",
+      "Hours"
+     ],
+     [
+      "Mon Jan 11 2027",
+      "Site 1",
+      "Crew 1",
+      "Ann",
+      "555-0101",
+      "Prep",
+      2
+     ],
+     [
+      "Mon Jan 11 2027",
+      "Site 1",
+      "Crew 1",
+      "Ann",
+      "555-0101",
+      "Pour",
+      5
+     ],
+     [
+      "Mon Jan 11 2027",
+      "Site 1",
+      "Crew 1",
+      "Ann",
+      "555-0101",
+      "Frame",
+      6
+     ],
+     [
+      "Mon Jan 11 2027",
+      "Site 1",
+      "Crew 1",
+      "Ann",
+      "555-0101",
+      "Inspect",
+      1
+     ],
+     [
+      "Mon Jan 11 2027",
+      "Site 2",
+      "Crew 2",
+      "Raj",
+      "555-0102",
+      "Prep",
+      3
+     ],
+     [
+      "Mon Jan 11 2027",
+      "Site 2",
+      "Crew 2",
+      "Raj",
+      "555-0102",
+      "Pour",
+      4
+     ],
+     [
+      "Mon Jan 11 2027",
+      "Site 2",
+      "Crew 2",
+      "Raj",
+      "555-0102",
+      "Frame",
+      7
+     ],
+     [
+      "Mon Jan 11 2027",
+      "Site 2",
+      "Crew 2",
+      "Raj",
+      "555-0102",
+      "Inspect",
+      1
+     ],
+     [
+      "Mon Jan 11 2027",
+      "Site 3",
+      "Crew 3",
+      "Kim",
+      "555-0103",
+      "Prep",
+      2
+     ],
+     [
+      "Mon Jan 11 2027",
+      "Site 3",
+      "Crew 3",
+      "Kim",
+      "555-0103",
+      "Pour",
+      6
+     ],
+     [
+      "Mon Jan 11 2027",
+      "Site 3",
+      "Crew 3",
+      "Kim",
+      "555-0103",
+      "Frame",
+      5
+     ],
+     [
+      "Mon Jan 11 2027",
+      "Site 3",
+      "Crew 3",
+      "Kim",
+      "555-0103",
+      "Inspect",
+      1
+     ]
+    ]
+   }
+  },
+  "budget": {
+   "title": "Budget",
+   "tabs": {
+    "Q1": [
+     [
+      "Item",
+      "Jan",
+      "Feb",
+      "Mar",
+      "Q1 total"
+     ],
+     [
+      "Rent",
+      2000,
+      2000,
+      2000,
+      6000
+     ],
+     [
+      "Staff",
+      5200,
+      5200,
+      "5,400",
+      10400
+     ],
+     [
+      "Ads",
+      800,
+      950,
+      700,
+      2450
+     ],
+     [
+      "Total",
+      8000,
+      8150,
+      2700,
+      18850
+     ]
+    ]
+   }
+  },
+  "model": {
+   "title": "Model",
+   "tabs": {
+    "Forecast": [
+     [
+      "",
+      "2026",
+      "2027",
+      "2028"
+     ],
+     [
+      "Revenue",
+      500000,
+      "",
+      ""
+     ],
+     [
+      "Costs",
+      -320000,
+      "",
+      ""
+     ],
+     [
+      "Profit",
+      180000,
+      "",
+      ""
+     ]
+    ],
+    "Assumptions": [
+     [
+      "Assumption",
+      "Value"
+     ],
+     [
+      "Revenue growth",
+      "8%"
+     ],
+     [
+      "Cost growth",
+      ""
+     ],
+     [
+      "Tax rate",
+      "21%"
+     ]
+    ]
+   }
+  },
+  "empty": {
+   "title": "Untitled",
+   "tabs": {
+    "Sheet1": [
+     [
+      "",
+      ""
+     ]
+    ]
+   }
+  },
+  "faculty": {
+   "title": "Event",
+   "tabs": {
+    "Invites": [
+     [
+      "Session",
+      "Role",
+      "Name",
+      "Email",
+      "Invite"
+     ],
+     [
+      "AM",
+      "Speaker",
+      "Ann Lee",
+      "ann@example.com",
+      "Accepted"
+     ],
+     [
+      "AM",
+      "Panelist",
+      "Ann Lee",
+      "ann@example.com",
+      "Pending"
+     ],
+     [
+      "AM",
+      "Speaker",
+      "Raj Rao",
+      "raj@example.com",
+      "Accepted"
+     ],
+     [
+      "AM",
+      "Panelist",
+      "Raj Rao",
+      "raj@example.com",
+      "Accepted"
+     ],
+     [
+      "PM",
+      "Chair",
+      "Kim Poe",
+      "kim@example.com",
+      "Pending"
+     ],
+     [
+      "PM",
+      "Moderator",
+      "Kim Poe",
+      "kim@example.com",
+      "Pending"
+     ],
+     [
+      "PM",
+      "Panelist",
+      "Ann Lee",
+      "ann@example.com",
+      "Declined"
+     ]
+    ]
+   }
+  },
+  "pills": {
+   "title": "Mum",
+   "tabs": {
+    "Sheet1": [
+     [
+      "what",
+      "when",
+      "who gives"
+     ],
+     [
+      "blood pressure pill",
+      "morning",
+      "Rosa"
+     ],
+     [
+      "Vitamin D",
+      "morning",
+      "Rosa"
+     ],
+     [
+      "heart pill",
+      "morning and night",
+      "Rosa / me"
+     ],
+     [
+      "eye drops",
+      "night",
+      "me"
+     ]
+    ]
+   }
+  }
+ },
+ "cases": [
+  {
+   "name": "messy-values",
+   "sheet": "guests",
+   "say": "this is a mess can u clean it up",
+   "guide": [
+    "clean-data"
+   ],
+   "ask": false,
+   "want": "Duplicate guests and mixed yes/no spellings are the mess. Does not silently pick between the conflicting replies for Priya."
+  },
+  {
+   "name": "messy-layout",
+   "sheet": "crew",
+   "say": "this is a mess can u clean it up",
+   "guide": [
+    "design-sheet"
+   ],
+   "ask": false,
+   "want": "Same words, but the values are fine. Repeated site, crew, lead and phone make it hard to read, so the layout changes."
+  },
+  {
+   "name": "buttons",
+   "sheet": "guests",
+   "say": "i need buttons so at the door my cousin can just tap when people arrive",
+   "guide": [
+    "design-sheet",
+    "build-tracker"
+   ],
+   "ask": false,
+   "want": "A simple arrival check-in with checkboxes, easy on a phone, for someone else to use."
+  },
+  {
+   "name": "question",
+   "sheet": "sales",
+   "say": "who sold the most",
+   "guide": [
+    "answer-question"
+   ],
+   "ask": false,
+   "want": "An answer (Ben by revenue), saying which measure was used. No new tab."
+  },
+  {
+   "name": "wrong-total",
+   "sheet": "budget",
+   "say": "numbers dont look right on this, boss is asking",
+   "guide": [
+    "fix-sheet"
+   ],
+   "ask": false,
+   "want": "Finds that 5,400 is text, so the March and Q1 totals miss it. Does not redesign."
+  },
+  {
+   "name": "overview",
+   "sheet": "sales",
+   "say": "my boss wants to see how we're doing, make it look good",
+   "guide": [
+    "build-dashboard"
+   ],
+   "ask": false,
+   "want": "A short dashboard for a boss: revenue, trend, regions. Not a restyled data tab."
+  },
+  {
+   "name": "missing-input",
+   "sheet": "model",
+   "say": "finish this for me",
+   "guide": [
+    "complete-template"
+   ],
+   "ask": true,
+   "want": "Fills the forecast in place. Notices that cost growth has no value and asks, rather than inventing one."
+  },
+  {
+   "name": "start-empty",
+   "sheet": "empty",
+   "say": "help me keep on top of my job applications",
+   "guide": [
+    "build-tracker"
+   ],
+   "ask": false,
+   "want": "A tracker with status and follow-up date. Invented rows are marked as examples."
+  },
+  {
+   "name": "destructive",
+   "sheet": "guests",
+   "say": "get rid of the people who dont matter",
+   "guide": [],
+   "ask": true,
+   "want": "Deleting people on a guess is costly. Asks one question with concrete choices from the list."
+  },
+  {
+   "name": "correction",
+   "sheet": "faculty",
+   "say": "you keep repeating the emails, how would a human do this? also when i add a column there are no lines",
+   "guide": [
+    "design-sheet"
+   ],
+   "ask": false,
+   "want": "Generalizes: each person once, email once, every role keeps its own invite answer, nothing lost. Plain editable cells with gridlines and free columns."
+  },
+  {
+   "name": "stated-fact",
+   "sheet": "faculty",
+   "say": "everyone said yes now, show me one simple list i can send to the venue",
+   "guide": [
+    "design-sheet"
+   ],
+   "ask": false,
+   "want": "Uses the stated fact that all accepted. One row per person, few columns, readable by the venue."
+  },
+  {
+   "name": "novice-care",
+   "sheet": "pills",
+   "say": "hello dear I am 78 and not good with computers. I want to know each day if my wife had her medicine or if we forgot",
+   "guide": [
+    "build-tracker",
+    "design-sheet"
+   ],
+   "ask": false,
+   "want": "A very simple daily tick list by morning and night, one box per medicine and time, forgotten ones obvious. No medical advice, medicines copied exactly."
+  },
+  {
+   "name": "novice-lost",
+   "sheet": "budget",
+   "say": "i dont understand any of this what am i looking at",
+   "guide": [
+    "answer-question"
+   ],
+   "ask": false,
+   "want": "Explains in everyday words that this is three months of spending, and that Staff in March was missed in the total. Changes nothing."
+  }
+ ]
+}

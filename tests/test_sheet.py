@@ -1,8 +1,12 @@
 import io
 import json
+import os
+import subprocess
 import sys
+import tempfile
 import unittest
 from pathlib import Path
+from unittest import mock
 from urllib.parse import unquote
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "tools"))
@@ -25,7 +29,59 @@ class Session:
         return [c[0] for c in self.calls]
 
 
+class ReviewScopeTest(unittest.TestCase):
+    def check(self, cmd, spec=None, requests=None, shape=None, **kw):
+        import argparse
+        import tempfile
+        flag = Path(tempfile.mkdtemp()) / "changed"
+        flag.write_text(json.dumps({"pages": ["P"], "shape": shape}) + "\n")
+        google = mock.Mock()
+        google.info.return_value = {"tabs": [{"tab": "P", "sheetId": 11}, {"tab": "Mine", "sheetId": 12}]}
+        with mock.patch.dict(os.environ, SHEET_REVIEW='["P"]'), mock.patch.object(sheet, "CHANGED", flag):
+            sheet.within_review(argparse.Namespace(cmd=cmd, **kw), google, spec, requests)
+
+    def test_a_review_repairs_but_never_adds(self):
+        design = {"tabs": [{"tab": "P", "blocks": [{"type": "table", "name": "t", "columns": [{"name": "A"}], "rows": [[1]]}]}]}
+        more = {"tabs": [{"tab": "P", "blocks": design["tabs"][0]["blocks"] + [{"type": "charts", "items": [{}]}]}]}
+        shape = sheet.shape_of(design)
+        look = {"repeatCell": {"range": {"sheetId": 11}, "cell": {}, "fields": "userEnteredFormat"}}
+        self.check("build", design, shape=shape)
+        self.check("batch", requests=[look])
+        self.check("edit", requests=[{"op": "width", "args": {}}], tab="P")
+        self.check("write", range="P!A1")
+        for bad in (dict(cmd="build", spec=more, shape=shape), dict(cmd="add-tab", title="New"), dict(cmd="write", range="Mine!A1"),
+                    dict(cmd="batch", requests=[{"repeatCell": {"range": {"sheetId": 12}, "fields": "x"}}]),
+                    dict(cmd="batch", requests=[{"setDataValidation": {"range": {"sheetId": 11}}}]),
+                    dict(cmd="edit", requests=[{"op": "highlight", "args": {}}], tab="P")):
+            with self.assertRaises(sheet.SheetError, msg=bad):
+                self.check(**bad)
+
+
+class BusyTest(unittest.TestCase):
+    def test_waits_when_google_is_busy_but_never_repeats_a_change_that_may_have_worked(self):
+        def answers(*codes):
+            session = mock.Mock()
+            session.request.side_effect = [mock.Mock(status_code=c, json=lambda: {"ok": 1}) for c in codes]
+            return sheet.Sheet(session, "ID")
+        with mock.patch.object(sheet.time, "sleep") as sleep:
+            self.assertEqual(answers(429, 429, 200).call("POST", ":batchUpdate"), {"ok": 1})
+            self.assertEqual(sleep.call_count, 2)
+            self.assertEqual(answers(503, 200).call("GET"), {"ok": 1})
+            with self.assertRaises(sheet.SheetError):
+                answers(503, 200).call("POST", ":batchUpdate")
+
+
 class SheetTest(unittest.TestCase):
+    def test_the_installed_command_works_through_its_link(self):
+        with tempfile.TemporaryDirectory() as d:
+            link, page = Path(d) / "sheet", Path(d) / "page.json"
+            link.symlink_to(Path(sheet.__file__).resolve())
+            page.write_text(json.dumps({"title": "T", "tabs": {"Plan": [["Name", "Paid"], ["Ana", 5]]}}))
+            env = {**os.environ, "SHEET_FIXTURE": str(page)}
+            for args, text in ((["edit", "--help"], "space_groups"), (["info"], "Plan"), (["profile", "Plan"], "Paid")):
+                r = subprocess.run([sys.executable, str(link), *args], capture_output=True, text=True, env=env)
+                self.assertEqual((r.returncode, text in r.stdout), (0, True), r.stderr[-300:])
+
     def test_write_covers_exactly_the_rows(self):
         s = Session(full="'My Tab'!Y5:Z1000")
         sheet.Sheet(s, "ID").write("My Tab!Y5", [[1], [1, 2, 3]])
@@ -77,3 +133,16 @@ class SheetTest(unittest.TestCase):
         for r in ({"deleteSheet": {}}, {"repeatCell": {"fields": "*"}}):
             with self.assertRaisesRegex(sheet.SheetError, "allow-risky"):
                 s.batch([r])
+
+    def test_formula_trials_always_clean_up(self):
+        s, sent = sheet.Sheet(None, "ID"), []
+
+        def call(method, path="", **kw):
+            sent.append(kw.get("json"))
+            if method == "PUT":
+                raise sheet.SheetError("boom")
+        s.call = call
+        with self.assertRaises(sheet.SheetError):
+            s.try_formulas(["=1"])
+        self.assertEqual(sent[0]["requests"][0]["addSheet"]["properties"]["sheetId"],
+                         sent[-1]["requests"][0]["deleteSheet"]["sheetId"])

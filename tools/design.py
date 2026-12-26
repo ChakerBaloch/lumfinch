@@ -10,7 +10,7 @@ import re
 from datetime import date, datetime
 
 FONT = "Inter"
-INK, MUTED, FAINT, LINE, CARD, WHITE = "#1F2933", "#616E7C", "#B8C0CA", "#E4E7EB", "#F7F8FA", "#FFFFFF"
+INK, MUTED, FAINT, LINE, CARD, WHITE = "#1F2933", "#52606D", "#6B7785", "#E4E7EB", "#F7F8FA", "#FFFFFF"
 THEMES = {"ocean": ("#1D4ED8", "#E8EEFC"), "forest": ("#0F766E", "#E3F3F1"), "plum": ("#7E3AA8", "#F3EAF8"),
           "slate": ("#334155", "#E9EDF2"), "amber": ("#B45309", "#FCF1E1")}
 TONES = {"good": ("#DCF3E4", "#14663A"), "warn": ("#FDF0CC", "#7A4D00"), "bad": ("#FBE0DF", "#9B1C1C"),
@@ -23,7 +23,7 @@ WIDTHS = {"integer": 90, "number": 100, "currency": 110, "percent": 90, "date": 
           "datetime": 180, "checkbox": 80}
 NUMERIC = ("integer", "number", "currency", "percent")
 TYPES = set(FORMATS) | {"text", "longtext", "status", "choice", "checkbox", "link"}
-CHARTS = {"bar", "column", "stacked", "line", "donut"}
+CHARTS = {"bar", "column", "stacked", "stacked100", "line", "area", "combo", "donut"}
 REF = re.compile(r"\{([A-Za-z_]\w*)\.([^{}]+)\}")
 
 
@@ -58,10 +58,12 @@ def color(hex_):
     return {"rgbColor": {k: int(hex_[i:i + 2], 16) / 255 for k, i in (("red", 1), ("green", 3), ("blue", 5))}}
 
 
-def style(bg=WHITE, ink=INK, size=10, bold=False, align=None, wrap=False, kind=None, pattern=None, borders=None):
-    f = {"backgroundColorStyle": color(bg), "verticalAlignment": "MIDDLE",
+def style(bg=WHITE, ink=INK, size=11, bold=False, align=None, wrap=False, kind=None, pattern=None, borders=None):
+    f = {"verticalAlignment": "MIDDLE",
          "wrapStrategy": "WRAP" if wrap else "OVERFLOW_CELL",
          "textFormat": {"fontFamily": FONT, "fontSize": size, "bold": bold, "foregroundColorStyle": color(ink)}}
+    if bg != WHITE:     # painting cells white would hide the gridlines people edit by
+        f["backgroundColorStyle"] = color(bg)
     if align:
         f["horizontalAlignment"] = align.upper()
     if kind in FORMATS:
@@ -109,7 +111,7 @@ def typed(value, kind, where):
     return {"stringValue": value}
 
 
-def text_px(value, size=10):
+def text_px(value, size=11):
     return max((len(line) for line in str(value).split("\n")), default=0) * size * 0.68
 
 
@@ -271,6 +273,10 @@ def lay_out(t, refs):
             row += 1
         need(b_row < row, where)
     t["_rows"] = row
+    # Tabs people edit keep gridlines and some free space, so they can add their own rows and columns.
+    editable = any(b["type"] == "table" for b in blocks)
+    t["_grid"] = {"rowCount": row + (20 if editable else 0), "columnCount": len(widths) + (3 if editable else 0),
+                  "hideGridlines": not editable}
 
 
 # --- Compile: turn the layout into API requests ------------------------------
@@ -346,8 +352,7 @@ class Tab:
         rows = [{"values": [self.cells.get((r, c), blank) for c in range(m)]} for r in range(n)]
         frozen, cols = self.freeze()
         out = [{"updateSheetProperties": {"properties": {"sheetId": self.sid, "tabColorStyle": color(self.accent),
-                "gridProperties": {"rowCount": n, "columnCount": m, "hideGridlines": True,
-                                   "frozenRowCount": frozen, "frozenColumnCount": cols}},
+                "gridProperties": {**self.t["_grid"], "frozenRowCount": frozen, "frozenColumnCount": cols}},
                 "fields": "tabColorStyle,gridProperties(rowCount,columnCount,hideGridlines,frozenRowCount,frozenColumnCount)"}},
                {"updateCells": {"range": self.range(0, n, 0, m), "rows": rows,
                                 "fields": "userEnteredValue,userEnteredFormat,dataValidation,note"}}]
@@ -399,7 +404,7 @@ class Tab:
                 kind = k.get("type", "integer")
                 for c in range(c1, c2):
                     side = edge if c == c1 else None
-                    self.put(row, c, k["label"] if c == c1 else None, bg=bg, ink=MUTED, size=9, borders=side)
+                    self.put(row, c, k["label"] if c == c1 else None, bg=bg, ink=MUTED, size=10, borders=side)
                     self.put(row + 1, c, self.resolve(k["value"]) if c == c1 else None, kind=kind, align="left",
                              pattern=k.get("pattern"), bg=bg, ink=ink, size=18, bold=True, borders=side)
                 if c2 - c1 > 1:
@@ -452,7 +457,7 @@ class Tab:
                 for i in range(len(b["columns"])):
                     self.put(row, i, bg=self.tint)
                 label = r["section"] + (f"   ·   {r['detail']}" if r.get("detail") else "")
-                self.put(row, 0, label, bg=self.tint, ink=self.accent, size=11, bold=True)
+                self.put(row, 0, label, bg=self.tint, ink=self.accent, size=12, bold=True)
                 self.heights[row] = 34
                 continue
             if isinstance(r, dict):
@@ -467,7 +472,7 @@ class Tab:
                 self.put(row, i, v, c["type"], self.rule(c) if "formula" not in c else None, ink=ink, wrap=wrap,
                          bg=CARD if look == "muted" else WHITE, bold=look == "strong", align=self.align(c),
                          pattern=c.get("pattern"), borders=line)
-            self.heights[row] = max(30, lines * 17 + 12)
+            self.heights[row] = max(30, lines * 19 + 12)
         for name, how in b.get("totals", {}).items():
             i = [c["name"] for c in b["columns"]].index(name)
             c, fn = b["columns"][i], {"sum": "SUM", "average": "AVERAGE", "count": "COUNTA"}[how]
@@ -559,17 +564,20 @@ class Tab:
             spec["pieChart"] = {"domain": source(c["x"]), "series": source(ys[0]), "pieHole": 0.55,
                                 "legendPosition": "RIGHT_LEGEND"}
             return spec
-        flat = c["kind"] == "bar"
+        flat, combo = c["kind"] == "bar", c["kind"] == "combo"
+        need(not combo or len(ys) > 1, "a combo needs two or more y columns; the last becomes the line")
         spec["basicChart"] = {
-            "chartType": {"bar": "BAR", "line": "LINE"}.get(c["kind"], "COLUMN"), "headerCount": 1,
+            "chartType": {"bar": "BAR", "line": "LINE", "area": "AREA", "combo": "COMBO"}.get(c["kind"], "COLUMN"), "headerCount": 1,
             "legendPosition": "NO_LEGEND" if len(ys) == 1 else "BOTTOM_LEGEND",
             "domains": [{"domain": source(c["x"])}],
-            "series": [{"series": source(y), "targetAxis": "BOTTOM_AXIS" if flat else "LEFT_AXIS",
+            "series": [{"series": source(y), "targetAxis": "BOTTOM_AXIS" if flat else
+                        "RIGHT_AXIS" if combo and i == len(ys) - 1 else "LEFT_AXIS",
+                        **({"type": "LINE" if i == len(ys) - 1 else "COLUMN"} if combo else {}),
                         "colorStyle": color(([self.accent] + SERIES)[i % 5]),
                         **({"dataLabel": {"type": "DATA", "placement": "OUTSIDE_END"}}
                            if len(ys) == 1 and c["kind"] in ("bar", "column") else {})} for i, y in enumerate(ys)]}
-        if c["kind"] == "stacked":
-            spec["basicChart"]["stackedType"] = "STACKED"
+        if c["kind"] in ("stacked", "stacked100"):
+            spec["basicChart"]["stackedType"] = "STACKED" if c["kind"] == "stacked" else "PERCENT_STACKED"
         return spec
 
 

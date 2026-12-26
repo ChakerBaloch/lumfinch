@@ -1,0 +1,16 @@
+{
+ "type": "object",
+ "additionalProperties": false,
+ "required": [
+  "answered",
+  "answer"
+ ],
+ "properties": {
+  "answered": {
+   "type": "boolean"
+  },
+  "answer": {
+   "type": "string"
+  }
+ }
+}
