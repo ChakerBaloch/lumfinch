@@ -195,6 +195,9 @@ def audit(grid):
             usual = shapes.most_common(1)[0][0]
             odd = [a1(r, i) for r, f in formulas if shape(f, r, i) != usual]
             add("error", ", ".join(odd[:8]), "formula differs from the rest of its column", "make it consistent or explain why")
+        buried = [a1(r, i) for r, f in formulas if re.search(r"[*/+-]\s*\d*\.\d+|\d*\.\d+\s*[*/]", re.sub(r'"[^"]*"', "", f))]
+        if buried:
+            add("consider", ", ".join(buried[:4]), "a rate is typed inside the formula", "put it in its own labeled cell")
         typed_over = [r for r, _ in cells if not grid.formula(r, i)]
         if len(formulas) >= 5 and 0 < len(typed_over) <= len(formulas) * .2:
             add("consider", ", ".join(a1(r, i) for r in typed_over[:8]), "typed value inside a formula column", "restore the formula")
@@ -207,6 +210,10 @@ def audit(grid):
                 cut.append(a1(r, i))
         if cut:
             add("fix", ", ".join(cut[:8]), f"{len(cut)} cell(s) cut off", "widen the column or wrap the text")
+    whole = Counter(tuple(grid.text(r, c) for c in range(grid.ncols)) for r in range(head + 1, n))
+    copies = sum(k - 1 for row, k in whole.items() if k > 1 and sum(map(bool, row)) > 2)
+    if copies:
+        add("fix", "rows", f"{copies} row(s) are exact copies of another", "confirm, then remove the copies")
     seen = {}
     for i, col in enumerate(p["columns"]):
         key = tuple(grid.text(r, i) for r in range(head + 1, n))

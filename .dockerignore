@@ -3,4 +3,5 @@
 !tests/
 !tools/
 !skills/
+!evals/
 **/__pycache__

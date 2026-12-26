@@ -34,7 +34,7 @@ open(a[a.index("-o") + 1], "w").write(s.get("raw") or json.dumps(s))
 
 def report(**kw):
     return {"status": "continue", "summary": "s", "made_progress": True, "strategy": "plan A",
-            "next_step": "n", "next_effort": "low", "lesson": "", "question": "", **kw}
+            "understanding": "", "next_step": "n", "next_effort": "low", "lesson": "", "corrected": False, "learned": [], "question": "", **kw}
 
 
 class AgentTest(unittest.TestCase):
@@ -84,7 +84,7 @@ class AgentTest(unittest.TestCase):
         self.assertIn("overloaded", calls[1]["prompt"])
 
     def test_repeated_failure_stops(self):
-        ok, calls = self.go({"fail": "usage limit"}, {"raw": "not json"}, report())
+        ok, calls = self.go({"fail": "server error"}, {"raw": "not json"}, report())
         self.assertFalse(ok)
         self.assertEqual(len(calls), 2)
 
@@ -118,7 +118,7 @@ class AgentTest(unittest.TestCase):
             ok, calls = self.go(report(status="done"), report(status="done"))
         self.assertTrue(ok)
         self.assertEqual(len(calls), 2)
-        self.assertIn("design-sheet/SKILL.md: Read first", calls[0]["prompt"])
+        self.assertIn("understand-request/SKILL.md: Read first", calls[0]["prompt"])
         self.assertIn("review the result as the person who will use it", calls[1]["prompt"])
 
     @staticmethod
@@ -128,15 +128,113 @@ class AgentTest(unittest.TestCase):
             return real(*a, **kw)
         return step
 
-    def test_only_a_chatgpt_login_is_accepted(self):
-        login = self.dir / "login"
-        login.write_text("Logged in using ChatGPT")
-        agent.ensure_subscription()
-        for text in ("Logged in using an API key", "Not logged in"):
-            login.write_text(text)
-            with mock.patch.object(agent, "ask", return_value="n"), \
-                    contextlib.redirect_stdout(io.StringIO()), self.assertRaises(SystemExit):
-                agent.ensure_subscription()
+    def talk(self, inputs, steps, **kw):
+        (self.dir / "steps").write_text(json.dumps(steps))
+        (self.dir / "calls").unlink(missing_ok=True)
+        with mock.patch.object(agent, "ask", side_effect=inputs), \
+                contextlib.redirect_stdout(io.StringIO()):
+            agent.chat(self.ws, **kw)
+        return [json.loads(x) for x in (self.dir / "calls").read_text().splitlines()]
+
+    def test_chat_keeps_one_conversation_and_can_resume(self):
+        (self.ws / "context.md").write_text("CONTEXT-1")
+        done = report(status="done")
+        calls = self.talk(["hello", "", "again", "/new", "fresh", "/quit"], [done] * 3)
+        self.assertEqual(["resume" in c["args"] for c in calls], [False, True, False])
+        self.assertEqual(["CONTEXT-1" in c["prompt"] for c in calls], [True, False, True])
+        self.assertIn("again", calls[1]["prompt"])
+        calls = self.talk(["back", None], [done], resume=True)
+        self.assertIn("T1", calls[0]["args"])
+
+    def test_commands_name_their_guide(self):
+        text = agent.expand("/fix the total is off")
+        self.assertIn("fix-sheet/SKILL.md", text)
+        self.assertIn("Their words: the total is off", text)
+        self.assertEqual(agent.expand("no command"), "no command")
+        self.assertIsNone(agent.expand("/nope x"))
+        calls = self.talk(["/nope", "/help", "/ask how many?", "/quit"], [report(status="done")])
+        self.assertEqual(len(calls), 1)
+        self.assertIn("answer-question/SKILL.md", calls[0]["prompt"])
+
+    def test_learning_reaches_the_next_run_and_can_be_undone(self):
+        learned = {"action": "learn", "id": 0, "topic": "columns", "rule": "Few columns.", "words": "max four columns",
+                   "scope": "always", "sure": True}
+        self.talk(["max four columns please", "no, wrong list", "/quit"],
+                  [report(status="done", understanding="A list", learned=[learned]), report(status="done", corrected=True)])
+        self.assertNotIn("max four", (self.ws / ".agent/journal.jsonl").read_text())
+        calls = self.talk(["next job", "/forget 1", "same chat", "/new", "again", "/quit"], [report(status="done")] * 3)
+        self.assertIn("stop following it: Few columns.", calls[1]["prompt"])
+        self.assertIn("Few columns.", calls[0]["prompt"])
+        self.assertNotIn("Few columns.", calls[2]["prompt"])
+        self.assertEqual(agent.open_learning(self.ws).misreads(),
+                         [{"asked": "max four columns please", "understood": "A list", "said": "no, wrong list"}])
+
+    def test_every_guide_is_well_formed(self):
+        for g in agent.guides():
+            self.assertEqual(g["name"], g["path"].parent.name)
+            self.assertTrue(20 < len(g["description"]) <= 1024, g["name"])
+            self.assertEqual("command" in g, "example" in g)
+
+    def test_ctrl_c_returns_to_the_chat(self):
+        real, hits = agent.run_step, []
+
+        def interrupted_once(*a):
+            hits.append(1)
+            if len(hits) == 1:
+                raise KeyboardInterrupt
+            return real(*a)
+        with mock.patch.object(agent, "run_step", interrupted_once):
+            calls = self.talk(["one", "two", "/quit"], [report(status="done")])
+        self.assertEqual(len(calls), 1)
+        self.assertIn("two", calls[0]["prompt"])
+
+    def test_switching_keeps_the_conversation(self):
+        (self.dir / "login").write_text("Logged in using ChatGPT")
+        claude = self.dir / "claude"
+        claude.write_text(FAKE_CLAUDE)
+        claude.chmod(0o755)
+        calls = self.talk(["sort my guests", "switch to claude", "now by age", "and again", "/model 1", "back", "/quit"],
+                          [report(status="done", summary="Sorted.")] * 4)
+        self.assertEqual([c["args"][0] for c in calls], ["exec", "-p", "-p", "exec"])
+        self.assertIn("User: sort my guests\nAssistant: Sorted.", calls[1]["prompt"])
+        self.assertNotIn("--resume", calls[1]["args"])
+        self.assertEqual(calls[2]["args"][-2:], ["--resume", "C1"])
+        self.assertNotIn("Earlier in this", calls[2]["prompt"])
+        self.assertIn("now by age", calls[3]["prompt"])
+        self.assertNotIn("resume", calls[3]["args"])
+        self.assertEqual(agent.models.saved(self.ws).key, "chatgpt")
+
+    def test_used_up_plan_offers_another_ai_and_carries_on(self):
+        with mock.patch.object(agent.models, "signed_in", return_value=True):
+            calls = self.talk(["sort my guests", "gpt-6-sol", "/quit"],
+                              [{"fail": "You\u2019ve hit your usage limit. Upgrade"}, report(status="done")])
+            self.assertEqual(len(calls), 2)      # no useless second try
+            self.assertIn("sort my guests", calls[1]["prompt"])
+            self.assertIn("gpt-6-sol", calls[1]["args"])
+            self.assertEqual(len(self.talk(["hello", "", "/quit"], [{"fail": "usage limit"}])), 1)
+
+    def test_forgotten_wishes_are_not_told_to_the_next_ai(self):
+        (self.dir / "login").write_text("Logged in using ChatGPT")
+        self.assertNotIn("tulip", self.talk(["i like tulip pink", "/forget everything", "/model gpt-6-sol", "hi", "/quit"],
+                                            [report(status="done")] * 2)[1]["prompt"])
+
+
+FAKE_CLAUDE = FAKE.replace('if a[:2] == ["login", "status"]:', """if a[:2] == ["auth", "status"]:
+    print('{"loggedIn": true}'); sys.exit()
+if a[:2] == ["login", "status"]:""").replace('print(json.dumps({"type": "thread.started", "thread_id": "T1"}))',
+    'print(json.dumps({"type": "system", "subtype": "init", "session_id": "C1"}))').replace(
+    'open(a[a.index("-o") + 1], "w").write(s.get("raw") or json.dumps(s))',
+    'print(json.dumps({"type": "result", "is_error": False, "structured_output": s}))')
+
+
+class CallCountTest(unittest.TestCase):
+    def test_claude_calls_are_counted_by_message_not_by_tool(self):
+        def said(id, model="claude-x", *tools):
+            return {"type": "assistant", "message": {"id": id, "model": model, "content": [{"type": "tool_use", "name": t, "input": {}} for t in tools]}}
+        events = [said("a", "claude-x", "Bash"), said("a", "claude-x", "Read"), said("b", "claude-x", "StructuredOutput"), said("c", "<synthetic>"),
+                  {"type": "result", "num_turns": 4, "usage": {}, "structured_output": {}}]
+        seen = {e["call"] for e in map(agent.models.read_event, events) if e.get("call")}
+        self.assertEqual(agent.calls_made(["claude"], None, seen), 2)
 
 
 if __name__ == "__main__":
