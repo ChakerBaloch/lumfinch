@@ -41,6 +41,10 @@ class BusyTest(unittest.TestCase):
             self.assertEqual(answers(503, 200).call("GET"), {"ok": 1})
             with self.assertRaises(sheet.SheetError):
                 answers(503, 200).call("POST", ":batchUpdate")
+            for code, refused in ((400, True), (503, False)):       # after a 503 the change may have been made
+                with self.assertRaises(sheet.SheetError) as e:
+                    answers(code).call("POST", ":batchUpdate")
+                self.assertEqual(e.exception.refused, refused)
 
 
 class SheetTest(unittest.TestCase):
@@ -105,6 +109,23 @@ class SheetTest(unittest.TestCase):
         for r in ({"deleteSheet": {}}, {"repeatCell": {"fields": "*"}}):
             with self.assertRaisesRegex(sheet.SheetError, "allow-risky"):
                 s.batch([r])
+
+    def test_making_a_page_smaller_needs_permission(self):
+        s, sent = sheet.Sheet(None, "ID"), []
+        s.info = lambda: {"tabs": [{"tab": "A", "sheetId": 0, "rowCount": 100, "columnCount": 5}]}
+        s.contents = lambda: []
+        s.call = lambda *a, **kw: sent.append(kw["json"])
+
+        def resize(fields, **size):
+            return [{"updateSheetProperties": {"properties": {"sheetId": 0, "gridProperties": size}, "fields": fields}}]
+        for r in (resize("gridProperties.rowCount", rowCount=1), resize("gridProperties(frozenRowCount,columnCount)", columnCount=4),
+                  resize("gridProperties", frozenRowCount=1), resize("*", rowCount=100)):
+            with self.assertRaisesRegex(sheet.SheetError, "allow-risky"):
+                s.batch(r)
+        self.assertEqual(sent, [])
+        s.batch(resize("gridProperties.rowCount", rowCount=200))
+        s.batch(resize("gridProperties.frozenRowCount", frozenRowCount=1))
+        self.assertEqual(len(sent), 2)
 
     def test_formula_trials_always_clean_up(self):
         s, sent = sheet.Sheet(None, "ID"), []

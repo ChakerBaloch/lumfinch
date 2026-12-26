@@ -8,6 +8,7 @@ import datetime
 import difflib
 import json
 import re
+from collections import Counter
 
 from design import letter
 from review import Grid, kind
@@ -32,6 +33,10 @@ class EditError(Exception):
 
 class Mismatch(Exception):
     """The page is not what it should be after the edit."""
+
+
+class Unsure(Mismatch):
+    """The change was sent, but whether the page is now right could not be found out."""
 
 
 def fold(x):
@@ -118,7 +123,7 @@ class Page:
                       for c in r.get("values", [])] for r in ((sheet.get("data") or [{}])[0].get("rowData") or [])]
         size = self.props.get("gridProperties", {})
         self.nrows, self.gridcols = size.get("rowCount", len(self.rows)), size.get("columnCount", self.ncols)
-        self.merges = sheet.get("merges", [])
+        self.merges = [dict(m) for m in sheet.get("merges", [])]     # our own copy: they move along with rows and columns
 
     def cell(self, r, c):
         while len(self.rows) <= r:
@@ -126,6 +131,13 @@ class Page:
         while len(self.rows[r]) <= c:
             self.rows[r].append({"v": None, "e": {}, "t": "", "f": {}, "d": None, "k": "text", "bold": False})
         return self.rows[r][c]
+
+    def shift(self, at, n, side="Row"):
+        """Merged cells from `at` on move by n rows or columns."""
+        for m in self.merges:
+            if m[f"start{side}Index"] >= at:
+                m[f"start{side}Index"] += n
+                m[f"end{side}Index"] += n
 
     def filled(self, r):
         """Columns with something in them; an unticked box does not count."""
@@ -218,6 +230,7 @@ class Edit:
 
     def __init__(self, page):
         self.page, self.requests, self.facts, self.ignore, self.sorted, self.removing = page, [], [], set(), [], []
+        self.replaced = {}      # cells that held something else before, by identity
         if page.nrows * page.gridcols > MAX_CELLS:
             raise EditError("the page is very large")
 
@@ -310,6 +323,7 @@ class Edit:
         while len(self.page.rows) < at:
             self.page.rows.append([])
         self.page.rows[at:at] = [[] for _ in range(n)]
+        self.page.shift(at, n)
         self.page.nrows += n
 
     def put(self, r, c, value):
@@ -330,13 +344,34 @@ class Edit:
             text = {"true": "TRUE", "yes": "TRUE", "false": "FALSE", "no": "FALSE"}.get(fold(text))
             if not text:
                 raise EditError("this is a box to tick")
-        if text:
+        self.replacing(x, text)
+        literal = bool(text) and self.literal(text, c)
+        if literal:
+            self.add("updateCells", range=self.box(r, r + 1, c, c + 1), fields="userEnteredValue",
+                     rows=[{"values": [{"userEnteredValue": {"stringValue": text}}]}])
+        elif text:
             self.add("pasteData", coordinate={"sheetId": self.page.id, "rowIndex": r, "columnIndex": c}, data=text,
                      type="PASTE_VALUES", delimiter="\t")
         else:
             self.add("updateCells", range=self.box(r, r + 1, c, c + 1), fields="userEnteredValue")
         self.box(r, r + 1, c, c + 1)
-        x.update(v={"typed": text} if text else None, t=text, e={})
+        x.update(v={"stringValue" if literal else "typed": text} if text else None, t=text, e={})
+
+    def replacing(self, x, text):
+        if x["t"] and x["t"] != text and x["v"] != {"boolValue": False}:     # an unticked box holds nothing
+            self.replaced[id(x)] = x
+
+    def literal(self, text, c):
+        """Must be stored as text: typed, it would lose its first zero (02139) or plus sign, or become a formula (+A1)."""
+        if text[0] in "+-" and not re.fullmatch(r"[+-]\s*[$€£]?\s*[\d.,]+\s*%?", text):
+            return True
+        if text[0] != "+" and not re.fullmatch(r"0\d+", text):
+            return False
+        cells = [self.page.cell(r, c) for r in self.page.of("data")]
+        numbers = [x["t"] for x in cells if x["k"] in ("number", "percent")]
+        if text[0] == "+":
+            return not numbers          # +5 is a number among numbers, otherwise perhaps a phone number
+        return not any(re.fullmatch(r"0\d+", t) for t in numbers)      # unless a number format shows the zeros
 
     def as_shown(self, text, r, c):
         """Sheets stores 9:45 AM as 0.40625. Typing that number would show it as such, so it is turned back into a time or date."""
@@ -403,6 +438,7 @@ class Edit:
             self.box(a, b, 0, self.page.ncols)
             self.add("deleteDimension", range=self.span("ROWS", a, b))
             del self.page.rows[a:b]
+            self.page.shift(b, a - b)
             self.page.nrows -= b - a
 
     def op_move_row(self, row, before):
@@ -432,6 +468,7 @@ class Edit:
                 raise EditError("this formula cannot go there")
             self.add("updateCells", range=self.box(r, r + 1, c, c + 1), fields="userEnteredValue",
                      rows=[{"values": [{"userEnteredValue": {"formulaValue": text}}]}])
+            self.replacing(x, text)
             x.update(v={"formulaValue": text}, t="(worked out)", e={})
         else:
             self.put(r, c, value)
@@ -517,6 +554,7 @@ class Edit:
             if len(row) >= at:
                 row.insert(at, {"v": None, "e": {}, "t": "", "f": {}, "d": None, "k": "text", "bold": False, "free": True})
         p.ncols, p.gridcols = p.ncols + 1, p.gridcols + 1
+        p.shift(at, 1, "Column")
         self.add("setDataValidation", range=self.box(p.head, p.nrows, at, at + 1))
         self.put(p.head, at, name)
         self.facts.append(f"added a “{name}” column")
@@ -698,6 +736,8 @@ def typed_ok(text, x):
     if x["k"] in ("time", "date", "datetime"):
         minutes, day = text_minutes(text), text_date(text)
         return minutes is not None and as_minutes(x) == minutes or day is not None and as_date(x) == day
+    if re.match(r"\s*0\d", text):      # 02139 kept as 2139 is not what was typed
+        return False
     bare = re.sub(r"[$€£,%\s]", "", text)
     try:
         return number is not None and (abs(number - float(bare)) < 1e-9 or abs(number * 100 - float(bare)) < 1e-6)
@@ -726,6 +766,38 @@ def same(a, b):
     return (a or 0) == (b or 0)
 
 
+def agree(x, y):
+    typed = (x["v"] or {}).get("typed")
+    return typed_ok(typed, y) if typed else value(x) == value(y)
+
+
+def same_rows(want, after, a, b):
+    """Whether rows a to b hold the same entries, in any order."""
+    blank = {"v": None, "e": {}, "t": "", "k": "text"}
+
+    def key(row):
+        out = [value(x) for x in row]
+        while out and out[-1] is None:
+            out.pop()
+        return tuple(out)
+    old, new = ([p.rows[r] if r < len(p.rows) else [] for r in range(a, b)] for p in (want, after))
+    typed = [row for row in old if any("typed" in (x["v"] or {}) for x in row)]
+    left = Counter(key(row) for row in old if not any("typed" in (x["v"] or {}) for x in row))
+    rest = []       # what the entries that were just typed have to be found in; Google may show those differently
+    for row in new:
+        if left[key(row)] > 0:
+            left[key(row)] -= 1
+        else:
+            rest.append(row)
+    for row in typed:
+        hit = next((i for i, other in enumerate(rest) if all(
+            agree(row[c] if c < len(row) else blank, other[c] if c < len(other) else blank) for c in range(max(len(row), len(other))))), None)
+        if hit is None:
+            return False
+        del rest[hit]
+    return not rest and not any(left.values())
+
+
 def differences(edit, after):
     """Everything on the page that is not as planned, at most a few examples."""
     want, found, blank = edit.page, [], {"v": None, "e": {}, "t": "", "f": {}, "d": None, "k": "text"}
@@ -733,9 +805,7 @@ def differences(edit, after):
         found.append("the page name")
     loose = {r for a, b in edit.sorted for r in range(a, b)}
     for a, b in edit.sorted:
-        def lines(p):
-            return sorted(json.dumps([value(x) for x in p.rows[r]]).replace(", null", "").replace(" null", "") if r < len(p.rows) else "" for r in range(a, b))
-        if lines(want) != lines(after):
+        if not same_rows(want, after, a, b):
             found.append(f"rows {a + 1}-{b} do not hold the same entries as before")
     ignore = [(k,) for k in edit.ignore]
     for r in range(max(len(want.rows), len(after.rows))):
@@ -745,7 +815,7 @@ def differences(edit, after):
         for c in range(max(len(w), len(g))):
             x, y = w[c] if c < len(w) else blank, g[c] if c < len(g) else blank
             where, typed = f"{letter(c)}{r + 1}", (x["v"] or {}).get("typed")
-            if not (typed_ok(typed, y) if typed else value(x) == value(y)):
+            if not agree(x, y):
                 found.append(f"{where}: contents")
             if "errorValue" in y["e"] and "errorValue" not in x["e"]:
                 found.append(f"{where}: a new error")
@@ -803,10 +873,18 @@ def apply(sheet, edit, confirm):
     if edit.requests:
         risky = any(k in r for r in edit.requests for k in ("deleteDimension", "sortRange"))
         before = errors_elsewhere(sheet, edit.page.id) if risky else set()
-        sheet.call("POST", ":batchUpdate", json={"requests": edit.requests})
-        problems = differences(edit, Page(sheet.page(edit.page.title)))
-        if risky and errors_elsewhere(sheet, edit.page.id) - before:
-            problems.append("a formula on another page stopped working")
+        try:
+            sheet.call("POST", ":batchUpdate", json={"requests": edit.requests})
+        except Exception as e:
+            if getattr(e, "refused", False):        # Google said no, so nothing was changed
+                raise
+            raise Unsure(f"the change was sent, but no clear answer came back ({e}); it may already be in place") from e
+        try:
+            problems = differences(edit, Page(sheet.page(edit.page.title)))
+            if risky and errors_elsewhere(sheet, edit.page.id) - before:
+                problems.append("a formula on another page stopped working")
+        except Exception as e:
+            raise Unsure(f"the change was made, but the page could not be read again to check it ({e})") from e
         if problems:
             raise Mismatch("; ".join(problems))
     return {"page": edit.page.title, "done": edit.facts, "entries": entries, "requests": len(edit.requests), "checked": True}

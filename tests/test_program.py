@@ -40,6 +40,26 @@ class ProgramTest(unittest.TestCase):
             with self.assertRaises(edits.EditError, msg=code):
                 after(code, allow, ["What"] if "replace" not in code else ["Start"])
 
+    def test_a_new_name_does_not_lift_the_limits_of_a_column(self):
+        rename = "page.do('rename_column', column='Cost', name='Price')\n"
+        for code in (rename + "page.entries[0]['Price'] = 1", rename + "page.do('set_values', rows='data', column='Price', value=1)"):
+            with self.assertRaises(edits.EditError, msg=code):
+                after(code, ["columns"])
+            with self.assertRaises(edits.EditError, msg=code):
+                after(code, ["columns", "values"], ["What"])
+            self.assertEqual(after(code, ["columns", "values"], ["Cost"])[2][3], "1")
+        self.assertEqual(after("page.do('add_column', name='Paid')\npage.entries[0]['Paid'] = 'Yes'", ["columns"])[2][4], "Yes")
+
+    def test_a_plus_sign_does_not_make_a_formula(self):
+        out = program.run(RAW, "page.entries[0]['What'] = '+IMPORTDATA(A2)'")
+        sent = program.permitted(out["steps"], ["values"], ["What"], RAW).requests
+        self.assertEqual(sent[0]["updateCells"]["rows"][0]["values"][0]["userEnteredValue"], {"stringValue": "+IMPORTDATA(A2)"})
+
+    def test_every_way_of_replacing_is_counted(self):
+        for code in ("page.do('set_values', rows='data', column='What', value='x')", "page.do('replace_text', find='a', replace='o', columns=['What'])"):
+            self.assertGreater(program.overwritten(program.run(RAW, code)["steps"], RAW), 2, code)
+        self.assertEqual(program.overwritten(program.run(RAW, "page.do('style', rows='data', bold=True)")["steps"], RAW), 0)
+
     def test_times_rows_and_new_entries(self):
         rows = after("""
 late = [r for r in page.entries if r.minutes("Start") >= 585]

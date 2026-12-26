@@ -70,7 +70,8 @@ def switch_request(text):
     said = SWITCH.fullmatch(text.strip())
     if said and said[1].lower() in MENU_WORDS:
         return ""
-    return said[1] if said and find(said[1]) and not said[1].isdigit() else None
+    # "change to N/A" looks like maker/model, so those names need /model.
+    return said[1] if said and "/" not in said[1] and find(said[1]) and not said[1].isdigit() else None
 
 
 USED_UP = re.compile(r"(usage|session|weekly|daily|hour) limit|hit your .*limit|insufficient credits|(more|enough|out of) credits|\b402\b", re.I)

@@ -291,7 +291,7 @@ def permitted(steps, allow, columns, raw):
     page, known = edits.Page(raw), {edits.fold(c) for c in columns}
     kept = list(page.rows)      # holds on to the rows, so that no new row can get the identity of an old one
     old = {id(r) for r in kept}
-    names = {edits.fold(n) for n in page.names()}
+    added = set()               # columns this program made itself
     edit = edits.Edit(page)
     for s in steps:
         op, args = s["op"], s["args"]
@@ -299,29 +299,37 @@ def permitted(steps, allow, columns, raw):
         new = op == "set_cell" and (id(page.rows[args["row"] - 1]) not in old if args["row"] <= len(page.rows) else True)
         if op == "delete_rows" and all(page.kind(int(n) - 1) == "blank" for n in args.get("rows", {}).get("numbers", [])or[1]) and "numbers" in args["rows"]:
             kind = "blank_rows"
-        added = edits.fold(args.get("column", "")) not in names if op == "set_cell" else False
-        if not (kind in allow or new and {"new_entries", "blank_rows"} & set(allow) or added and "columns" in allow):
+        touched = []
+        if op in ("set_cell", "set_values", "replace_text"):
+            wanted = [args["column"]] if "column" in args else args.get("columns")
+            touched = [edits.fold(page.names()[c]) for c in edit.columns(wanted)]
+        own = bool(touched) and set(touched) <= added
+        if not (kind in allow or new and {"new_entries", "blank_rows"} & set(allow) or own and "columns" in allow):
             raise edits.EditError(f"the request does not call for this: {KINDS[kind]}")
-        if kind == "values" and not new and not added:
-            touched = [args["column"]] if "column" in args else args.get("columns") or page.names()
-            beyond = [c for c in touched if edits.fold(c) not in known]
+        if kind == "values" and not new:
+            beyond = [c for c in touched if c not in known | added]
             if beyond:
                 raise edits.EditError(f"the request does not call for changing {', '.join(beyond)}")
         if op == "set_cell" and args.get("formula") and OUTSIDE.search(str(args["value"])):
             raise edits.EditError("that formula could send data elsewhere")
+        before = edits.fold(page.names()[page.column(args["column"])]) if op == "rename_column" and "column" in args else None
         edit.do(s)
+        if op == "add_column":
+            added.add(edits.fold(args["name"]))
+        elif before is not None:        # under its new name, a column keeps the limits it had
+            for group in (known, added):
+                if before in group:
+                    group.remove(before)
+                    group.add(edits.fold(args["name"]))
     return edit
 
 
 def overwritten(steps, raw):
     """How many cells that hold something would get other contents."""
-    page = edits.Page(raw)
-    edit, n = edits.Edit(page), 0
+    edit = edits.Edit(edits.Page(raw))
     for s in steps:
-        if s["op"] == "set_cell":
-            n += bool(page.cell(s["args"]["row"] - 1, page.column(s["args"]["column"]))["t"])
         edit.do(s)
-    return n
+    return len(edit.replaced)
 
 
 def summary(steps, facts):

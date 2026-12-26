@@ -37,8 +37,9 @@ class ModelsTest(unittest.TestCase):
         for text, want in {"/model": "", "/model gemini": "gemini", "Switch to Claude please": "Claude", "change the model": "",
                            "can you switch to chatgpt?": "chatgpt"}.items():
             self.assertEqual(models.switch_request(text), want, text)
+        self.assertEqual(models.switch_request("/model x-ai/grok-5"), "x-ai/grok-5")
         for text in ("change the title to Claude", "switch to blue", "change 2", "what is claude", "switch rows 1 and 2",
-                     "change google to Alphabet"):
+                     "change google to Alphabet", "change to N/A", "change the 50/50", "change yes/no"):
             self.assertIsNone(models.switch_request(text), text)
 
     def test_menu_changes_nothing_unless_signed_in(self):

@@ -476,7 +476,9 @@ class Tab:
         for name, how in b.get("totals", {}).items():
             i = [c["name"] for c in b["columns"]].index(name)
             c, fn = b["columns"][i], {"sum": "SUM", "average": "AVERAGE", "count": "COUNTA"}[how]
-            self.put(b["_end"], i, f"={fn}({letter(i)}{b['_first'] + 1}:{letter(i)}{b['_end']})",
+            titles = [f"{letter(i)}{b['_first'] + n + 1}" for n, r in enumerate(b["rows"]) if isinstance(r, dict) and "section" in r]
+            less = f"-COUNTA({','.join(titles)})" if how == "count" and i == 0 and titles else ""      # section titles are not entries
+            self.put(b["_end"], i, f"={fn}({letter(i)}{b['_first'] + 1}:{letter(i)}{b['_end']}){less}",
                      "integer" if how == "count" else c["type"], pattern=None if how == "count" else c.get("pattern"),
                      bold=True, align=self.align(c), borders={"top": ("SOLID_MEDIUM", self.accent)})
         if b.get("totals"):

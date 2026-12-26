@@ -108,7 +108,7 @@ chat, the menu opens by itself.
 |---|---|---|
 | ChatGPT | OpenAI's Codex CLI | Your ChatGPT plan |
 | Claude | Anthropic's Claude Code, unmodified, with its own sign-in | Your Claude account |
-| Gemini, Grok, DeepSeek, or any `maker/model` name | Codex CLI through OpenRouter | Your OpenRouter credit |
+| Gemini, Grok, DeepSeek, or any `maker/model` name typed after `/model` | Codex CLI through OpenRouter | Your OpenRouter credit |
 
 After a switch, the last ten messages go to the new AI. The list is in `agent/models.py`. Before offering Lumfinch to others, read
 [Anthropic's terms](https://code.claude.com/docs/en/legal-and-compliance): each person must use their own Claude account.
@@ -140,7 +140,7 @@ The controller (`agent/agent.py`) sets the effort for each step, asks for a new 
 from failures, and asks for a review of a new or redesigned page before it is called done. Useful scripts and lessons are kept in `workspace/` for later.
 
 **Quick edits** predict the whole page, apply all changes at once, then read the page again and compare. If something differs, or
-cannot be done safely, the full agent takes over. Removing entries asks you first.
+cannot be done safely, the full agent takes over. Removing entries or replacing more than 25 cells asks you first.
 
 **Written programs** (`tools/program.py`) run in a separate process without keys, files or internet. What may change is fixed before the
 program is written, and the result is held to that.

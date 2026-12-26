@@ -384,12 +384,17 @@ class Session:
             except Exception as e:      # whatever goes wrong here, the full agent can still do it
                 if DETAILS:
                     print(f"   (not a quick edit: {type(e).__name__}: {e})")
-                if isinstance(e, planner.edits.Mismatch):
+                if isinstance(e, planner.edits.Unsure):
+                    self.notes.append(f"A quick edit for the current request was tried, and {e}. Read the page first to see whether "
+                                      "it is there. Never do it a second time; only finish or repair what is missing or wrong.")
+                elif isinstance(e, planner.edits.Mismatch):
                     self.notes.append(f"A quick edit for the current request was applied, but the check found differences: {e}. "
                                       "Look at the page first, repair what is wrong, then finish the request.")
                 dealt_with = None
             if dealt_with is not None:
                 return dealt_with
+        if self.planner:
+            self.planner.used = None       # what the agent does now is not a saved plan
         return self.pursue(expand(text))
 
     def quick(self, text):
@@ -500,6 +505,8 @@ class Session:
             self.notes.append(f'The user asked: "{text}". Done directly on page {out["done"]["page"]}: {facts}.')
         if not again and plan["route"] in ("edit", "program") and (out.get("done") or "answer" in out):
             self.planner.remember(plan)
+        elif again:
+            self.planner.reused()
         print(f"\nAgent: {reply}")
         self.said.append(text)
         self.asked, self.understanding = text, plan["understanding"]

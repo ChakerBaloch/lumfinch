@@ -11,6 +11,7 @@ import argparse
 import json
 import os
 import random
+import re
 import subprocess
 import sys
 import tempfile
@@ -38,7 +39,7 @@ RISKY = {"deleteSheet", "deleteRange", "deleteDimension", "cutPaste", "copyPaste
 
 
 class SheetError(Exception):
-    pass
+    refused = False     # True: Google turned the request down, so nothing was changed
 
 
 class Sheet:
@@ -58,7 +59,9 @@ class Sheet:
             body = {}
         if r.status_code >= 400:
             message = body.get("error", {}).get("message", "unexpected response")
-            raise SheetError(f"Google returned {r.status_code}: {message}")
+            error = SheetError(f"Google returned {r.status_code}: {message}")
+            error.refused = r.status_code < 500
+            raise error
         return body
 
     def info(self):
@@ -138,7 +141,8 @@ class Sheet:
         if not (isinstance(requests, list) and requests and all(isinstance(r, dict) and len(r) == 1 for r in requests)):
             raise SheetError("stdin must be a JSON list of requests, each with exactly one request type")
         risky = sorted({k for r in requests for k in r if k in RISKY or
-                        (k == "repeatCell" and any(w in str(r[k].get("fields", "*")) for w in ("*", "userEnteredValue")))})
+                        (k == "repeatCell" and any(w in str(r[k].get("fields", "*")) for w in ("*", "userEnteredValue")))}
+                       | self.shrinking(requests))
         if risky and not allow_risky:
             raise SheetError(f"{risky} can change or delete cell contents. "
                              "Use --allow-risky only if that is part of the goal.")
@@ -148,6 +152,25 @@ class Sheet:
         self.call("POST", ":batchUpdate", json={"requests": requests})
         return {"requests": len(requests), "risky": risky, "applied": True,
                 **({} if risky else {"contents_unchanged": self.contents() == before})}
+
+    def shrinking(self, requests):
+        """Requests that make a page smaller, which deletes what is in the rows or columns cut off."""
+        sizes, found = None, set()
+        for r in requests:
+            body = r.get("updateSheetProperties")
+            if not body:
+                continue
+            mask, props = str(body.get("fields", "*")).replace("_", "").lower(), body.get("properties", {})
+            whole = "*" in mask or re.search(r"gridproperties(?![.(])", mask)
+            for side in ("rowCount", "columnCount"):
+                if not (whole or re.search(rf"\b{side.lower()}\b", mask)):
+                    continue
+                if sizes is None:
+                    sizes = {t["sheetId"] or 0: t for t in self.info()["tabs"]}
+                now = sizes.get(props.get("sheetId", 0), {}).get(side, 0)
+                if props.get("gridProperties", {}).get(side, 0) < now:
+                    found.add("updateSheetProperties")
+        return found
 
     def build(self, spec, replace=False, dry_run=False):
         refs = design.plan(spec)

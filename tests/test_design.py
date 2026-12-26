@@ -71,6 +71,12 @@ class DesignTest(unittest.TestCase):
         self.assertEqual(cell(req, 7, 2)["userEnteredValue"], {"formulaValue": "=$B8*2"})
         self.assertEqual(cell(req, 11, 1)["userEnteredValue"], {"formulaValue": "=SUM(B7:B11)"})
 
+    def test_section_titles_are_not_counted_as_entries(self):
+        rows = [{"section": "One"}, ["a", 1], {"section": "Two"}, ["b", 2]]
+        _, req = compile_(page(table(rows=rows, totals={"Item": "count", "Cost": "count"})))
+        self.assertEqual(cell(req, 5, 0)["userEnteredValue"], {"formulaValue": "=COUNTA(A2:A5)-COUNTA(A2,A4)"})
+        self.assertEqual(cell(req, 5, 1)["userEnteredValue"], {"formulaValue": "=COUNTA(B2:B5)"})
+
     def test_array_literals_are_left_alone(self):
         b = table()
         b["columns"].append({"name": "X", "formula": '=SPARKLINE({1,2},{"max",1.5})'})

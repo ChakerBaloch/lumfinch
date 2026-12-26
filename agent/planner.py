@@ -151,6 +151,10 @@ class Planner:
         self.last_key = hashlib.sha256(json.dumps([edits.fold(request), page.title, page.names(), bool(page.of("group"))]).encode()).hexdigest()
         return self.plans().get(self.last_key)
 
+    def reused(self):
+        """A saved plan did the last request, so that is the one to forget if it was wrong."""
+        self.used = self.last_key
+
     def plans(self):
         try:
             return json.loads(self.store.read_text())
@@ -159,6 +163,7 @@ class Planner:
 
     def remember(self, plan):
         """Keep a plan or program that worked, unless it depends on the conversation or names an entry."""
+        self.used = None
         if plan["route"] == "program":
             page = self.pages[plan["page"]]
             personal = {edits.fold(page.cell(r, c)["t"]) for c, n in enumerate(page.names()) if edits.PERSONAL.search(n) for r in page.of("data")}
@@ -269,6 +274,10 @@ class Planner:
         return out
 
     def carry_out(self, plan, confirm):
-        done = edits.run(self.sheet, plan["page"], plan["steps"], confirm)
+        edit = edits.compile_plan(edits.Page(self.sheet.page(plan["page"])), plan["steps"])
+        self.last_page = plan["page"]
+        if len(edit.replaced) > MANY and not confirm([f"what is now in {len(edit.replaced)} cells"], "replace"):
+            return None
+        done = edits.apply(self.sheet, edit, confirm)
         self.last_page = done["page"] if done else plan["page"]
         return done

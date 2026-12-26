@@ -24,6 +24,17 @@
 - `usage` counted Claude's tool uses as AI calls. It now counts the calls themselves.
 - Pages with similar names, such as "Rent 2027" and "Rent 2027 sums", are no longer mixed up.
 - When Google's per-minute limit is reached, Lumfinch waits and tries again instead of stopping.
+- When the connection drops during a quick edit, the agent is told that the change may already be there, so it is not made twice.
+- Codes such as 02139 and phone numbers such as +1555... keep their first zero or plus sign.
+- Adding or changing a number, date or time and then sorting is no longer reported as a mistake.
+- Saying that a reused plan was wrong now forgets that plan, and no other.
+- Replacing more than 25 cells asks first, whichever way it is done.
+- A written program cannot get around its limits by renaming a column.
+- Text that starts with a plus or minus sign is never turned into a formula.
+- Raw requests that make a page smaller need `--allow-risky`.
+- Merged headings that are not bold are still found after rows have moved.
+- "Change to N/A" no longer switches the AI. Exact `maker/model` names need `/model`.
+- Count totals no longer include section titles.
 
 ## First version, 2026-12-23
 

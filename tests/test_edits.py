@@ -105,6 +105,51 @@ class EditsTest(unittest.TestCase):
                 edits.run(g, "Plan", [bad])
             self.assertEqual(g.sent, [])
 
+    def test_a_change_that_may_have_been_made_is_not_called_a_failure(self):
+        class Refused(Exception):
+            refused = True
+        for e, wanted in ((ConnectionError("reset"), edits.Unsure), (Refused("no"), Refused)):
+            g = Google()
+            with mock.patch.object(g, "call", side_effect=e), self.assertRaises(wanted):
+                edits.run(g, "Plan", [step("space_groups")])
+        g = Google()
+        g.page = mock.Mock(side_effect=[g.page("Plan"), ConnectionError("reset")])
+        with self.assertRaisesRegex(edits.Unsure, "was made"):
+            edits.run(g, "Plan", [step("space_groups")])
+
+    @staticmethod
+    def page(rows, merges=()):
+        raw = fixture.grid(rows).sheet
+        size = {"rowCount": 40, "columnCount": max(map(len, rows))}
+        return edits.Page({**raw, "merges": list(merges), "properties": {"title": "Plan", "sheetId": 1, "gridProperties": size}})
+
+    def test_text_that_google_would_change_is_stored_as_it_is(self):
+        def sent(value, *there):
+            page = self.page([["Name", "Code"], *([f"p{i}", x] for i, x in enumerate(there))])
+            return next(iter(edits.compile_plan(page, [step("set_values", rows={"numbers": [2]}, column="Code", value=value)]).requests[0]))
+        for value in ("02139", "+15551234567", "+IMPORTDATA(A2)", "-A1"):
+            self.assertEqual(sent(value, "x", "y"), "updateCells", value)
+        for value in ("-5", "+5", "-$1,200.50", "12", "0.5", "0"):
+            self.assertEqual(sent(value, 7, 8), "pasteData", value)
+        self.assertFalse(edits.typed_ok("02139", {"v": {"numberValue": 2139}, "e": {"numberValue": 2139}, "t": "2139", "k": "number"}))
+
+    def test_new_values_can_be_sorted(self):
+        steps = [step("add_entry", values={"Name": "Cy", "Cost": 2}), step("sort", by="Cost")]
+        for rows, ok in (([["Ben", 1], ["Cy", 2], ["Ana", 3]], True), ([["Ben", 1], ["Cy", 9], ["Ana", 3]], False),
+                         ([["Ben", 1], ["Cy", 2], ["Cy", 2]], False), ([["Ben", 1], ["Cy", 2]], False)):
+            edit = edits.compile_plan(self.page([["Name", "Cost"], ["Ana", 3], ["Ben", 1]]), steps)
+            self.assertEqual(not edits.differences(edit, self.page([["Name", "Cost"], *rows])), ok, rows)
+
+    def test_merged_headings_are_still_found_after_rows_move(self):
+        rows = [["Time", "Name", "Status"], ["Mon"], ["9", "Ana", "Yes"], ["Tue"], ["9", "Ben", "Yes"], ["Wed"], ["9", "Mia", "Yes"]]
+        merges = [{"startRowIndex": r, "endRowIndex": r + 1, "startColumnIndex": 0, "endColumnIndex": 3} for r in (1, 3, 5)]
+        page = self.page(rows, merges)
+        edits.compile_plan(page, [step("space_groups"), step("style", rows="groups", bold=True)])
+        self.assertEqual([r[0]["t"] for r in page.rows if r and r[0].get("want")], ["Mon", "Tue", "Wed"])
+        edits.compile_plan(page, [step("remove_blank_rows")])
+        self.assertEqual([m["startRowIndex"] for m in page.merges], [1, 3, 5])
+        self.assertEqual([m["startRowIndex"] for m in merges], [1, 3, 5])       # what was passed in is untouched
+
     def test_outline_holds_no_names_or_addresses(self):
         text = json.dumps(edits.Page(Google(ROWS + ROWS[2:4]).page("Plan")).outline())
         self.assertIn("Session 2", text)
@@ -152,6 +197,45 @@ class RoutingTest(unittest.TestCase):
         self.reply(steps=[], route="agent", corrected=True)
         self.session.handle("no, not in plan")
         self.assertEqual(json.loads((self.ws / ".agent/plans.json").read_text()), {})
+
+    def test_a_reused_plan_that_was_wrong_is_forgotten_and_others_are_kept(self):
+        saved = lambda: len(json.loads((self.ws / ".agent/plans.json").read_text()))      # noqa: E731
+        self.reply(steps=[step("space_groups")])
+        self.session.handle("space after each session in plan")
+        self.reply(steps=[step("borders")])
+        self.session.handle("lines in plan")
+        self.session.handle("space after each session in plan")
+        self.assertEqual((saved(), len(self.plans)), (2, 2))
+        self.reply("agent", corrected=True)
+        self.session.handle("no, not in plan")
+        self.assertEqual(saved(), 1)
+        n = len(self.plans)
+        self.session.handle("lines in plan")
+        self.assertEqual(len(self.plans), n)        # the good one still works without a model
+        self.reply("agent")
+        self.session.handle("make plan nice")
+        self.reply("agent", corrected=True)
+        self.session.handle("that is wrong, plan")  # about the agent's work, so no saved plan is to blame
+        self.assertEqual(saved(), 1)
+
+    def test_the_agent_hears_that_a_change_may_already_be_there(self):
+        real = self.google.page
+        self.google.page = lambda tab: real(tab) if not self.google.sent else (_ for _ in ()).throw(ConnectionError("reset"))
+        self.reply(steps=[step("space_groups")])
+        self.session.handle("space after each session in plan")
+        self.assertIn("Never do it a second time", self.agent_calls[0])
+        self.assertEqual(len(self.google.sent), 1)
+
+    def test_replacing_many_cells_needs_a_yes(self):
+        rows = [["Name", "Status"], *([f"p{i}", "No"] for i in range(30))]
+        self.session.planner.sheet = google = Google(rows)
+        self.reply(steps=[step("set_values", rows="data", column="Status", value="Yes")])
+        with mock.patch.object(agent, "ask", return_value="no") as ask:
+            self.session.handle("everyone said yes in plan")
+            self.assertEqual((ask.call_count, google.sent), (1, []))
+        with mock.patch.object(agent, "ask", return_value="yes"):
+            self.session.handle("everyone said yes in plan")
+        self.assertEqual(len(google.sent), 1)
 
     def test_named_people_are_never_kept_in_plans(self):
         self.reply(steps=[step("style", rows={"where": {"column": "Name", "is": "Ana"}}, bold=True)])
