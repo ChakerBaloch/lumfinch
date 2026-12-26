@@ -70,6 +70,22 @@ class EditsTest(unittest.TestCase):
         edits.run(g, "Plan", [step("space_groups")])
         self.assertEqual(len(g.sent), 1)        # nothing left to do, nothing sent
 
+    def test_a_known_value_keeps_the_spelling_of_the_page(self):
+        def page():
+            return edits.Page(fixture.grid([["Who", "Chore"], ["Sam", "Dishes"], ["Lily", "Laundry"], ["Sam", "Trash"], ["", "Garden"]]).sheet)
+        sams = {"where": {"column": "Who", "is": "Sam"}}
+
+        def who(rows, value):
+            e = edits.Edit(page())
+            e.do(step("set_values", rows=rows, column="Who", value=value))
+            return [e.page.rows[r][0]["t"] for r in e.page.of("data")], e.facts[0]
+        self.assertEqual(who(sams, "lily"), (["Lily", "Lily", "Lily", ""], "set Who to “Lily” for 2 entries"))
+        self.assertEqual(who(sams, "Rosa")[0], ["Rosa", "Lily", "Rosa", ""])      # new here: as it was said
+        self.assertEqual(who(sams, "SAM")[0], ["SAM", "Lily", "SAM", ""])         # all of them respelled on purpose
+        e = edits.Edit(page())
+        e.do(step("add_entry", values={"Who": "lily", "Chore": "Vacuum"}))
+        self.assertIn("Lily", [x[0]["t"] for x in e.page.rows[-2:]])
+
     def test_damage_is_noticed(self):
         for harm in (lambda rows: rows[2]["values"][1].clear(), lambda rows: rows.pop(3),
                      lambda rows: rows[2]["values"][1].update(userEnteredFormat={"textFormat": {"strikethrough": True}}),
