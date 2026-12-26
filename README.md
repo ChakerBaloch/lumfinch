@@ -17,7 +17,7 @@ explains it in plain language. It works with Google Sheets today, and it is buil
 
 [Getting started](#getting-started) · [Using Lumfinch](#using-lumfinch) · [Commands](#commands) ·
 [Choosing an AI](#choosing-an-ai) · [Memory](#memory) · [How it works](#how-it-works) ·
-[Privacy and security](#privacy-and-security) · [Development](#development)
+[Privacy and security](#privacy-and-security) · [Development](#development) · [License](#license)
 
 ## Getting started
 
@@ -192,3 +192,8 @@ The `eval` suites use your AI plan. They work on practice sheets, never on yours
 
 To add a quick edit, write an `op_` method in `tools/edits.py` and describe it in `tools/edits.md`. To add a guide, add a folder
 with a `SKILL.md` to `skills/`. Sources of ideas are credited in [skills/README.md](skills/README.md). Changes are listed in the [changelog](CHANGELOG.md).
+
+## License
+
+Copyright (c) 2026 Chaker Baloch. All rights reserved. No one may use, copy, change or share this project without written
+permission. See [LICENSE](LICENSE). Third-party software keeps its own terms.
