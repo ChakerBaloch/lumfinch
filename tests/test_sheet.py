@@ -1,6 +1,9 @@
 import io
 import json
+import os
+import subprocess
 import sys
+import tempfile
 import unittest
 from pathlib import Path
 from urllib.parse import unquote
@@ -26,6 +29,16 @@ class Session:
 
 
 class SheetTest(unittest.TestCase):
+    def test_the_installed_command_works_through_its_link(self):
+        with tempfile.TemporaryDirectory() as d:
+            link, page = Path(d) / "sheet", Path(d) / "page.json"
+            link.symlink_to(Path(sheet.__file__).resolve())
+            page.write_text(json.dumps({"title": "T", "tabs": {"Plan": [["Name", "Paid"], ["Ana", 5]]}}))
+            env = {**os.environ, "SHEET_FIXTURE": str(page)}
+            for args, text in ((["edit", "--help"], "space_groups"), (["info"], "Plan"), (["profile", "Plan"], "Paid")):
+                r = subprocess.run([sys.executable, str(link), *args], capture_output=True, text=True, env=env)
+                self.assertEqual((r.returncode, text in r.stdout), (0, True), r.stderr[-300:])
+
     def test_write_covers_exactly_the_rows(self):
         s = Session(full="'My Tab'!Y5:Z1000")
         sheet.Sheet(s, "ID").write("My Tab!Y5", [[1], [1, 2, 3]])
@@ -77,3 +90,16 @@ class SheetTest(unittest.TestCase):
         for r in ({"deleteSheet": {}}, {"repeatCell": {"fields": "*"}}):
             with self.assertRaisesRegex(sheet.SheetError, "allow-risky"):
                 s.batch([r])
+
+    def test_formula_trials_always_clean_up(self):
+        s, sent = sheet.Sheet(None, "ID"), []
+
+        def call(method, path="", **kw):
+            sent.append(kw.get("json"))
+            if method == "PUT":
+                raise sheet.SheetError("boom")
+        s.call = call
+        with self.assertRaises(sheet.SheetError):
+            s.try_formulas(["=1"])
+        self.assertEqual(sent[0]["requests"][0]["addSheet"]["properties"]["sheetId"],
+                         sent[-1]["requests"][0]["deleteSheet"]["sheetId"])

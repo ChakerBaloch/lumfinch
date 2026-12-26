@@ -5,15 +5,17 @@ RUN apt-get update \
  && rm -rf /var/lib/apt/lists/*
 
 ARG CODEX_VERSION=0.180.0
-RUN npm install -g @openai/codex@${CODEX_VERSION} && npm cache clean --force
+ARG CLAUDE_VERSION=2.1.358
+RUN npm install -g @openai/codex@${CODEX_VERSION} @anthropic-ai/claude-code@${CLAUDE_VERSION} && npm cache clean --force
 
-# /auth holds the ChatGPT login (named volume); /workspace is the only host folder.
+# /auth holds the sign-ins (named volume); /workspace is the only host folder.
 RUN mkdir -p /auth /workspace && chown node:node /auth /workspace && chmod 700 /auth
 COPY agent/ /app/agent/
 COPY tools/ /app/tools/
 COPY tests/ /app/tests/
 COPY skills/ /app/skills/
-RUN chmod 755 /app/tools/sheet.py && ln -s /app/tools/sheet.py /usr/local/bin/sheet
+COPY evals/ /app/evals/
+RUN chmod 755 /app/tools/sheet.py && ln -s /app/tools/sheet.py /usr/local/bin/sheet && ln -s /usr/bin/python3 /usr/local/bin/python
 
 ENV CODEX_HOME=/auth PYTHONUNBUFFERED=1 PYTHONDONTWRITEBYTECODE=1
 USER node

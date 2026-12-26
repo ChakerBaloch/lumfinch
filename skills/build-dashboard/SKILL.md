@@ -1,6 +1,9 @@
 ---
 name: build-dashboard
 description: Read when the goal involves a dashboard, KPIs, charts, a summary or report, or letting people filter by a dropdown.
+metadata:
+  command: dashboard
+  example: Show how sales are going, by region
 ---
 
 # Build a dashboard that answers a question
@@ -36,13 +39,14 @@ A dropdown must change the cards, the charts and the view, or it is decoration. 
 |---|---|
 | Change over time | `line` |
 | Compare categories | `bar` (long labels) or `column` (8 or fewer short ones), sorted by value |
-| Composition across categories | `stacked` |
+| Composition across categories | `stacked`, or `stacked100` to compare shares |
+| Two measures with different units | `combo`; name both units in the title |
 | Share of a whole, 2 to 4 parts | `donut`; otherwise `bar` |
 
 - With fewer than 3 points, or when all values are equal, use a card instead of a chart.
 - Title it with the message or measure and its unit: "Revenue by region (USD)".
 - More than 10 categories: top 9 plus "Other".
-- Do not mix units in one chart.
+- Do not mix units on one axis.
 
 ## Verify
 

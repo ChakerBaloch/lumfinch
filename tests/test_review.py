@@ -58,3 +58,9 @@ class ReviewTest(unittest.TestCase):
     def test_formula_shape(self):
         self.assertEqual(review.shape("=B2*$C$1", 1, 3), review.shape("=B9*$C$1", 8, 3))
         self.assertNotEqual(review.shape("=B2*2", 1, 3), review.shape("=B3*2", 1, 3))
+
+    def test_copied_rows_and_buried_rates(self):
+        rows = [["Name", "City", "Net", "Gross"]] + [[f"N{i}", "Rome", i, f"=C{i + 2}*1.07"] for i in range(5)]
+        self.assertIn("a rate is typed inside the formula", problems(rows))
+        rows = [["Name", "City", "Net"], ["A", "Rome", 1], ["B", "Oslo", 2], ["A", "Rome", 1]]
+        self.assertIn("1 row(s) are exact copies", problems(rows))

@@ -20,13 +20,15 @@ from urllib.parse import quote
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import design  # noqa: E402
+import edits  # noqa: E402
 import review  # noqa: E402
 
 API = "https://sheets.googleapis.com/v4/spreadsheets"
 SCOPE = "https://www.googleapis.com/auth/spreadsheets"
 EXPORT = "https://docs.google.com/spreadsheets/d/{}/export"
 TIMEOUT = 60
-CHANGED = Path("/tmp/sheet-changed")    # tells the controller that a final check is due
+CHANGED = Path("/tmp/sheet-changed")    # tells the controller that a final look by the model is due
+WRITES = ("write", "append", "clear", "add-tab", "build", "batch", "edit")
 # Raw requests that can lose or rewrite what is in cells.
 RISKY = {"deleteSheet", "deleteRange", "deleteDimension", "cutPaste", "copyPaste", "findReplace", "updateCells",
          "deleteDuplicates", "trimWhitespace", "textToColumns", "pasteData", "autoFill", "sortRange",
@@ -114,6 +116,17 @@ class Sheet:
                                         "fields": review.FIELDS})
         return review.Grid(body["sheets"][0])
 
+    def page(self, tab):
+        """Everything about one page, for edits.Page."""
+        return self.call("GET", params={"ranges": design.quoted(tab), "includeGridData": "true", "fields": edits.FIELDS})["sheets"][0]
+
+    def contents(self):
+        """What every page holds, ignoring empty rows, so that inserting blank rows is no difference."""
+        tabs = [t["tab"] for t in self.info()["tabs"]]
+        found = self.call("GET", "/values:batchGet", params={"ranges": [design.quoted(t) for t in tabs],
+                                                             "valueRenderOption": "UNFORMATTED_VALUE"}).get("valueRanges", [])
+        return [[r for r in v.get("values", []) if any(x != "" for x in r)] for v in found]
+
     def batch(self, requests, allow_risky=False, dry_run=False):
         if not (isinstance(requests, list) and requests and all(isinstance(r, dict) and len(r) == 1 for r in requests)):
             raise SheetError("stdin must be a JSON list of requests, each with exactly one request type")
@@ -122,9 +135,12 @@ class Sheet:
         if risky and not allow_risky:
             raise SheetError(f"{risky} can change or delete cell contents. "
                              "Use --allow-risky only if that is part of the goal.")
-        if not dry_run:
-            self.call("POST", ":batchUpdate", json={"requests": requests})
-        return {"requests": len(requests), "risky": risky, "applied": not dry_run}
+        if dry_run:
+            return {"requests": len(requests), "risky": risky, "applied": False}
+        before = None if risky else self.contents()
+        self.call("POST", ":batchUpdate", json={"requests": requests})
+        return {"requests": len(requests), "risky": risky, "applied": True,
+                **({} if risky else {"contents_unchanged": self.contents() == before})}
 
     def build(self, spec, replace=False, dry_run=False):
         refs = design.plan(spec)
@@ -149,8 +165,7 @@ class Sheet:
                 backups.append(name)
             else:
                 ids[t["tab"]] = new_id()
-                setup.append({"addSheet": {"properties": {"title": t["tab"], "sheetId": ids[t["tab"]], "gridProperties": {
-                    "rowCount": t["_rows"], "columnCount": len(t["_widths"])}}}})
+                setup.append({"addSheet": {"properties": {"title": t["tab"], "sheetId": ids[t["tab"]], "gridProperties": t["_grid"]}}})
         requests = setup + design.compile_design(spec, refs, ids)
         plan = {"layout": design.summary(spec), "names": refs}
         if dry_run:
@@ -164,6 +179,29 @@ class Sheet:
             self.call("POST", ":batchUpdate", json={"requests": polish})
         return {"built": [t["tab"] for t in spec["tabs"]], "backups": backups, **plan,
                 "check": {t["tab"]: review.audit(self.grid(t["tab"])) for t in spec["tabs"]}}
+
+    def try_formulas(self, formulas):
+        """Evaluate formulas in a temporary tab, which is always removed."""
+        if not (isinstance(formulas, list) and formulas and all(isinstance(f, str) and f.startswith("=") for f in formulas)):
+            raise SheetError('stdin must be a JSON list of formulas, e.g. ["=SUM(Data!A1:A9)"]')
+        sid = random.randrange(1, 2**31 - 1)
+        tab = f"try {sid}"
+        self.call("POST", ":batchUpdate", json={"requests": [{"addSheet": {"properties": {
+            "sheetId": sid, "title": tab, "hidden": True}}}]})
+        try:
+            out = []
+            for f in formulas:
+                self.call("PUT", f"/values/{quote(f'{tab}!A1', safe='')}", params={"valueInputOption": "USER_ENTERED"},
+                          json={"values": [[f]]})
+                g = self.call("GET", params={"ranges": f"{tab}!A1:H10", "includeGridData": "true",
+                              "fields": "sheets.data.rowData.values(formattedValue,effectiveValue)"})["sheets"][0]["data"][0]
+                rows = [[c.get("formattedValue", "") for c in r.get("values", [])] for r in g.get("rowData", [])]
+                first = (g.get("rowData") or [{}])[0].get("values") or [{}]
+                error = first[0].get("effectiveValue", {}).get("errorValue")
+                out.append({"formula": f, **({"error": error} if error else {"result": rows})})
+            return out
+        finally:
+            self.call("POST", ":batchUpdate", json={"requests": [{"deleteSheet": {"sheetId": sid}}]})
 
     def render(self, tab, out):
         """Save how a tab looks as PNG pages."""
@@ -191,7 +229,7 @@ def wipe(old, t, backup_id, backup_name, index):
     """Back up a tab, then empty it in place so links and formulas pointing at it survive."""
     props = old["properties"]
     sid, grid = props["sheetId"], props.get("gridProperties", {})
-    rows, cols = max(grid.get("rowCount", 1), t["_rows"]), max(grid.get("columnCount", 1), len(t["_widths"]))
+    rows, cols = max(grid.get("rowCount", 1), t["_grid"]["rowCount"]), max(grid.get("columnCount", 1), t["_grid"]["columnCount"])
     out = [{"duplicateSheet": {"sourceSheetId": sid, "newSheetId": backup_id, "newSheetName": backup_name,
                                "insertSheetIndex": index}},
            {"updateSheetProperties": {"properties": {"sheetId": backup_id, "hidden": True}, "fields": "hidden"}}]
@@ -225,6 +263,9 @@ def read_rows(stream):
 
 
 def connect():
+    if os.environ.get("SHEET_FIXTURE"):
+        from fixture import FixtureSheet
+        return FixtureSheet(os.environ["SHEET_FIXTURE"])
     from google.auth.transport.requests import AuthorizedSession
     from google.oauth2 import service_account
     key, sheet_id = os.environ.get("SHEET_KEY"), os.environ.get("SHEET_ID")
@@ -267,11 +308,18 @@ def main():
     c = sub.add_parser("batch", help="send raw Sheets API batchUpdate requests from stdin")
     c.add_argument("--dry-run", action="store_true")
     c.add_argument("--allow-risky", action="store_true", help="permit requests that change or delete contents")
+    c = sub.add_parser("edit", help="common edits to a page, done and verified in one go; steps as JSON on stdin",
+                       formatter_class=argparse.RawDescriptionHelpFormatter, epilog=Path(__file__).resolve().with_name("edits.md").read_text().replace("%", "%%"))
+    c.add_argument("tab")
+    c.add_argument("--allow-delete", action="store_true", help="the user asked for these entries to be removed")
+    sub.add_parser("try", help="test a JSON list of formulas from stdin without changing anything")
     a = p.parse_args()
     try:
+        if os.environ.get("SHEET_READ_ONLY") and a.cmd in WRITES and not getattr(a, "dry_run", False):
+            raise SheetError("this run is for planning only; nothing may be changed")
         rows = read_rows(sys.stdin) if a.cmd in ("write", "append") else None
         spec = json.loads(Path(a.file).read_text()) if a.cmd == "build" else None
-        requests = json.load(sys.stdin) if a.cmd == "batch" else None
+        requests = json.load(sys.stdin) if a.cmd in ("batch", "try", "edit") else None
         s = connect()
         out = {"info": lambda: s.info(),
                "read": lambda: s.read(a.range, a.formulas),
@@ -282,10 +330,15 @@ def main():
                "profile": lambda: review.profile(s.grid(a.tab)),
                "audit": lambda: review.audit(s.grid(a.tab)),
                "build": lambda: s.build(spec, a.replace, a.dry_run),
+               "try": lambda: s.try_formulas(requests),
+               "edit": lambda: edits.run(s, a.tab, requests, lambda _: a.allow_delete) or "needs --allow-delete",
                "render": lambda: s.render(a.tab, a.out),
                "batch": lambda: s.batch(requests, a.allow_risky, a.dry_run)}[a.cmd]()
-        if a.cmd in ("write", "append", "clear", "add-tab", "build", "batch") and not getattr(a, "dry_run", False):
-            CHANGED.touch()
+        if a.cmd in WRITES and not getattr(a, "dry_run", False):
+            # Small edits prove themselves; new designs and replaced contents deserve a look.
+            if a.cmd in ("build", "clear") or getattr(a, "allow_risky", False) or getattr(a, "overwrite", False) \
+                    or (a.cmd == "batch" and not out.get("contents_unchanged")):
+                CHANGED.touch()
         print(json.dumps(out, ensure_ascii=False, indent=1 if a.cmd in ("info", "audit", "build", "profile") else None))
     except Exception as e:  # any failure becomes one readable line for the agent
         sys.exit(f"sheet: {e}")

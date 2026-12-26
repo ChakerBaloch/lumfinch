@@ -1,6 +1,9 @@
 ---
 name: design-sheet
-description: Read first whenever you create, redesign or format a sheet for people. Covers choosing the layout and the design file format for `sheet build`.
+description: Read whenever you create, redesign or format a sheet for people. Covers choosing the layout and the design file format for `sheet build`.
+metadata:
+  command: design
+  example: Make this agenda easy to follow for the event team
 ---
 
 # Design a sheet people enjoy using
@@ -33,6 +36,8 @@ Correct data in a confusing layout is a failed result.
 - **Say each fact once.** `sheet profile` lists `repeated_facts`. A value shared by the whole tab goes in
   the subtitle; a value shared by a group goes in its section row; facts about a person or product go
   in one lookup table. Do not make people read the same date 27 times.
+- **When people have several roles or items,** give each person one row, with their details once and one column per
+  role or item (or a short list). Each may have its own status column. No detail disappears in the process.
 - **One line per thing.** Do not spread one item over several rows for each role. Put the
   people together in one cell ("Panel: A. Khan, R. Lee") unless each needs a separate status.
 - **One source of truth.** A status is edited in exactly one place; everywhere else shows it by formula.
@@ -41,8 +46,12 @@ Correct data in a confusing layout is a failed result.
 - **Show what needs attention.** A card such as "Still to confirm" beats a card that is always 100%.
 - **Color means something.** Only status tones carry color. Never use emoji as status.
 - **No empty spacer columns, no repeated header rows, no merged data cells.** Use widths and sections.
-- **Do not invent.** Leave unknown values blank or "TBD", and count them. Never assume a status such as
-  "Accepted" that the source does not state; use "Not asked" or "Pending" and tell the user.
+- **Do not invent.** Leave unknown values blank or "TBD", and count them. A status such as "Accepted" must come
+  from the source or from the user. What the user tells you counts as a source; otherwise use "Pending" and say so.
+- **It belongs to the user, not to you.** They must be able to edit cells, add rows and add columns by hand
+  without breaking it. Tabs with a `table` keep gridlines and free columns for that. Ask of each formula:
+  would typing here be more natural? Calculate only what nobody should have to type.
+- **Build it as a careful person would by hand.** If one tab can hold it, use one tab.
 - Existing formatting the user made wins over these defaults. Change it only if they asked.
 
 ## Design file
@@ -73,7 +82,7 @@ Themes: ocean, forest, plum, slate, amber. A tab may set `freeze_columns` (not w
 | `controls` | `items`: `name`, `label`, `value`, and `options` or `options_from` ("{table.Column}"), `help` |
 | `table` | `name`, `title`, `columns`, `rows`, `spare_rows`, `highlight`, `totals`, `filter` (default true) |
 | `view` | `name`, `title`, `columns`, `formula` (one spilling formula), `max_rows`, `highlight` |
-| `charts` | `items`: `kind` (bar, column, stacked, line, donut), `title`, `table`, `x`, `y` (name or list) |
+| `charts` | `items`: `kind` (bar, column, stacked, stacked100, line, area, combo, donut), `title`, `table`, `x`, `y` (name or list). A combo draws the last `y` as a line on its own right-hand axis |
 
 **Columns:** `name`, `type`, `width`, `align`, `note` (hover help), `pattern` (number format), plus
 - types: text, longtext, integer, number, currency, percent (0.25 = 25%), date (2027-01-30),
