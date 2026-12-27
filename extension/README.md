@@ -49,7 +49,7 @@ the reload button there.
 |---|---|
 | `src/panel.js` | The chat. Holds the sign-ins and carries messages between you, the AI and the engine |
 | `src/engine.worker.js` | Runs the project's Python (`agent/planner.py`, `tools/`) inside Chrome, and reaches Google Sheets |
-| `src/program.worker.js` | Runs programs written by an AI. It has no sign-ins, and is ended after 15 seconds |
+| `src/isolated.*`, `src/isolate.js` | Runs programs written by an AI, in a sandboxed page without network, sign-ins or access to the extension. Ended after 15 seconds |
 | `src/chatgpt.js` | Signs in to ChatGPT and uses the person's plan |
 | `engine/desk.py` | Takes a request from start to end |
 | `engine/memory.py` | What it remembers, with the rules of `agent/learning.py` |

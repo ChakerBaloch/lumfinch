@@ -1,6 +1,7 @@
 // The side panel: shows the chat, holds the sign-ins, and carries messages between the person, the AI and the engine.
 import { CHOICES, signIn, think } from "./ai.js";
 import { USAGE, account, lastAccount, models, signInChatGPT, signOutChatGPT } from "./chatgpt.js";
+import { isolate } from "./isolate.js";
 import { chooseSheet, disconnectGoogle, dropToken, googleAccount, googleToken, reconnect, sheetIn } from "./google.js";
 
 const $ = (id) => document.getElementById(id);
@@ -120,8 +121,20 @@ async function start(file) {
   return worker;
 }
 
+async function startIsolated() {
+  const box = await isolate();
+  try {
+    await call(box, { files: box.files }, 60);
+  } catch (e) {
+    box.terminate();
+    throw e;
+  }
+  delete box.files;
+  return box;
+}
+
 async function runProgram(job) {
-  runner ??= await start("program.worker.js");
+  runner ??= await startIsolated();
   try {
     return (await call(runner, { page: job.page, code: job.code }, PROGRAM_SECONDS)).out;
   } catch (e) {
