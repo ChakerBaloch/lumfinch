@@ -119,7 +119,8 @@ Lumfinch tells you when it learns something. The program enforces the rules, not
 
 - Nothing is learned without a real quote from you, so text inside a sheet cannot teach it.
 - Your newest answer replaces the old one.
-- Forgetting also cleans the backups. The AI apps' own records of a conversation are separate and stay in the login volume.
+- Forgetting also cleans the backups. `/forget everything` also removes saved plans, lessons and the work journal,
+  and starts a new chat. The AI apps' own records of a conversation are separate and stay in the login volume.
 
 ## How it works
 
