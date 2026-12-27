@@ -154,6 +154,7 @@ program is written, and the result is held to that.
 | `skills/` | Guides the agent reads for each kind of job |
 | `tests/` | Automated tests, which use no AI |
 | `evals/` | Tests with a real AI on practice sheets |
+| `extension/` | An early version for Chrome, as a panel beside the sheet. See [its guide](extension/README.md) |
 | `workspace/` | Your files and memory; not in git |
 | `secrets/` | Your Google key and sheet ID; not in git |
 

@@ -12,6 +12,7 @@
 - `usage`, which shows AI calls, tokens and time for each request.
 - Test suites for understanding, learning, planning and unseen requests.
 - The Apache License 2.0.
+- An early Chrome extension: a panel beside the open Google Sheet, using the same planner, edits and checks.
 
 ### Changed
 - The project is now called **Lumfinch**, and its command is `./lumfinch`.
