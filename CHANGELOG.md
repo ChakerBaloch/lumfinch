@@ -13,6 +13,7 @@
 - Test suites for understanding, learning, planning and unseen requests.
 - The Apache License 2.0.
 - An early Chrome extension: a panel beside the open Google Sheet, using the same planner, edits and checks.
+- In the extension: "Continue with ChatGPT", which uses your own ChatGPT plan. OpenRouter is now only an option in Settings.
 
 ### Changed
 - The project is now called **Lumfinch**, and its command is `./lumfinch`.

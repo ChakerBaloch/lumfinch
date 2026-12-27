@@ -1,12 +1,20 @@
 // The side panel: shows the chat, holds the sign-ins, and carries messages between the person, the AI and the engine.
 import { CHOICES, signIn, think } from "./ai.js";
+import { USAGE, account, lastAccount, models, signInChatGPT, signOutChatGPT } from "./chatgpt.js";
 import { disconnectGoogle, dropToken, googleToken, sheetIn } from "./google.js";
 
 const $ = (id) => document.getElementById(id);
 const PROGRAM_SECONDS = 15;
 const store = chrome.storage.local;
 let saved = {}, sheet = null, token = null, engine = null, runner = null;
+let plan = null, before = null;     // the ChatGPT account that is signed in, and the one used last
 let busy = null;        // the request in progress: { stop: AbortController, sheet }
+
+const thinking = () => (saved.choice === "chatgpt" ? Boolean(plan) : Boolean(saved.key));     // is there an AI to ask?
+
+async function refresh() {
+  [saved, plan, before] = await Promise.all([store.get(), account(), lastAccount()]);
+}
 
 // --- Showing things. Only text is ever inserted, never HTML from an AI or a sheet ---
 
@@ -76,12 +84,13 @@ function askPerson(question) {
 }
 
 function mode() {       // what the message box can do now
-  const ready = saved.key && token && sheet;
+  const ready = thinking() && token && sheet;
   $("send").hidden = Boolean(busy && !answer);
   $("stop").hidden = !busy;
   $("text").disabled = !ready || Boolean(busy && !answer);
   $("send").disabled = $("text").disabled;
   $("new").disabled = Boolean(busy);
+  $("plan").hidden = !(saved.choice === "chatgpt" && plan) || !$("settings").hidden;
   $("where").textContent = busy?.sheet.title || sheet?.title || "Lumfinch";
 }
 
@@ -138,7 +147,11 @@ async function work(message) {
     }
     let value = null;
     if (job.do === "status") status(job.text);
-    else if (job.do === "model") value = await think({ key: saved.key, choice: saved.choice, job, signal: busy.stop.signal });
+    else if (job.do === "model") {
+      value = await think({ saved, job, signal: busy.stop.signal });
+      busy.usage ||= value.usage;
+      busy.signIn ||= value.signIn;
+    }
     else if (job.do === "run") value = await runProgram(job);
     else {
       status("");
@@ -168,6 +181,11 @@ async function request(text, study = false) {
     status("");
     say(done.reply, done.problem ? "problem" : "");
     offer(done.next);
+    if (busy.usage) show(make("div", { className: "row" }, button("Manage usage", () => chrome.tabs.create({ url: USAGE }), "main")));
+    if (busy.signIn) {
+      await refresh();
+      show(make("div", { className: "row" }, chatgptButton()));
+    }
   } catch (e) {
     status("");
     engine?.terminate();        // it may be in the middle of something
@@ -183,13 +201,28 @@ async function request(text, study = false) {
 
 // --- Getting started ---
 
+async function connectChatGPT(another = false) {
+  await signInChatGPT(another);
+  const list = await models();
+  if (!list.length) {
+    await signOutChatGPT();
+    throw new Error("ChatGPT did not say which models your plan can use. Please try again in a few minutes.");
+  }
+  const { model } = await store.get("model");
+  await store.set({ choice: "chatgpt", models: list, model: list.some((m) => m.slug === model) ? model : list[0].slug });
+  await refresh();
+}
+
+const chatgptButton = () => button("Continue with ChatGPT", (e) => guarded(e.target, () => connectChatGPT()), "chatgpt");
+
 async function guarded(b, action) {
   b.disabled = true;
   try {
     await action();
-    welcome();
+    leave();
   } catch (e) {
     b.disabled = false;
+    toggle(false);
     say(e.message, "problem");
   }
 }
@@ -200,14 +233,16 @@ function welcome() {
   mode();
   const card = make("div", { className: "card" });
   const step = (title, text, ...rest) => card.append(make("h2", {}, title), ...paragraphs(text), ...rest);
-  if (!saved.key) {
-    const choices = make("div", { className: "row" }, ...CHOICES.map((c) => button(c.name, (e) => guarded(e.target, async () => {
-      const key = await signIn();
-      await store.set({ key, choice: c.key });
-      saved = await store.get();
-    }), "main")));
-    step("Which AI should do the thinking?", "You sign in on OpenRouter, a service that offers all three. You pay for what you use from your own credit there, and you can switch later.\n\n" +
-      "The AI you choose, and OpenRouter, receive what you type and the parts of the sheet needed for it. This can include names and other details in the sheet.", choices);
+  if (!thinking()) {
+    const row = make("div", { className: "row" }, chatgptButton());
+    if (before) row.append(button("Use another ChatGPT account", (e) => guarded(e.target, () => connectChatGPT(true)), "quiet"));
+    step(before ? "Welcome back" : "Use your ChatGPT plan", (before ? `Connect ${before.email || "your ChatGPT account"} again. Lumfinch forgets the sign-in whenever Chrome closes.`
+      : "Lumfinch thinks with the ChatGPT plan you already have. A ChatGPT page opens; allow Lumfinch there and you come back here.") +
+      "\n\nChatGPT receives what you type and the parts of the sheet needed for it. This can include names and other details in the sheet.", row);
+  } else if (saved.choice === "chatgpt" && !saved.planSeen) {
+    step("You're using your ChatGPT plan", "What you ask here counts toward your ChatGPT plan. You can see and limit it in ChatGPT's settings.", make("div", { className: "row" },
+      button("Got it", async () => { await store.set({ planSeen: true }); saved.planSeen = true; welcome(); }, "main"),
+      button("Manage usage", () => chrome.tabs.create({ url: USAGE }))));
   } else if (!token) {
     step("Connect Google Sheets", "Google will ask you to let Lumfinch see and change your spreadsheets. It opens only the one in front of you, and only when you ask for something.",
       button("Connect Google", (e) => guarded(e.target, async () => { token = await googleToken(true); }), "main"));
@@ -233,12 +268,38 @@ async function locate() {
 // --- Settings ---
 
 function settings() {
+  const using = saved.choice === "chatgpt" && plan, box = [];
+  if (plan) {
+    const pick = make("select", { onchange: async () => { await store.set({ model: pick.value }); saved.model = pick.value; } },
+      ...(saved.models ?? []).map((m) => make("option", { value: m.slug, selected: m.slug === saved.model }, m.name)));
+    box.push(make("p", {}, `ChatGPT: ${plan.email || "connected"}`), make("label", {}, "Model ", pick), make("div", { className: "row" },
+      ...(using ? [] : [button("Use ChatGPT", async () => { await store.set({ choice: "chatgpt" }); await refresh(); settings(); }, "main")]),
+      button("Manage usage", () => chrome.tabs.create({ url: USAGE })),
+      button("Sign out", async () => {
+        const ended = await signOutChatGPT();
+        await refresh();
+        leave();
+        if (!ended) say("You are signed out here, but ChatGPT did not confirm it. You can also disconnect Lumfinch in ChatGPT's settings.");
+      })));
+  } else {
+    box.push(make("p", {}, "Use the ChatGPT plan you already have."), chatgptButton());
+  }
+  $("chatgpt").replaceChildren(...box);
   $("choices").replaceChildren(...CHOICES.map((c) => {
-    const b = button(c.name, async () => { await store.set({ choice: c.key }); saved.choice = c.key; settings(); });
-    b.setAttribute("role", "radio");
-    b.setAttribute("aria-checked", String(c.key === (saved.choice ?? CHOICES[0].key)));
+    const b = button(c.name, (e) => guarded(e.target, async () => {
+      if (!saved.key) await store.set({ key: await signIn() });
+      await store.set({ choice: c.key });
+      await refresh();
+    }));
+    b.setAttribute("aria-pressed", String(Boolean(saved.key) && c.key === saved.choice));
     return b;
   }));
+  if (saved.key) $("choices").append(button("Sign out of OpenRouter", async () => {
+    await store.remove("key");
+    if (saved.choice !== "chatgpt") await store.remove("choice");
+    await refresh();
+    leave();
+  }, "quiet"));
   const memory = saved.state?.memory ?? {}, items = memory.items ?? [], sheets = Object.entries(memory.sheets ?? {});
   const line = (text, small, forget) => make("li", {}, make("span", {}, text, make("small", {}, small)), button("Forget", async () => {
     forget();
@@ -249,7 +310,7 @@ function settings() {
     ...items.map((m) => line(m.rule, `You said: “${m.words}”${m.place ? " (one sheet only)" : ""}`, () => { memory.items = items.filter((x) => x !== m); })),
     ...sheets.map(([id, about]) => line(about.replaceAll("**", ""), "Worked out from a sheet", () => { delete memory.sheets[id]; })));
   if (!items.length && !sheets.length) $("memories").append(make("li", {}, "Nothing yet. Tell me things like “always use large letters”."));
-  $("forget-all").disabled = $("ai-out").disabled = $("google-out").disabled = Boolean(busy);
+  for (const b of $("settings").querySelectorAll("button, select")) b.disabled = Boolean(busy);
 }
 
 function toggle(open) {
@@ -258,9 +319,12 @@ function toggle(open) {
   $("open-settings").textContent = open ? "Close" : "Settings";
   $("open-settings").setAttribute("aria-expanded", String(open));
   if (open) settings();
+  mode();
 }
 
-$("open-settings").onclick = async () => { saved = await store.get(); toggle($("settings").hidden); };
+const leave = () => { toggle(false); welcome(); };
+
+$("open-settings").onclick = async () => { await refresh(); toggle($("settings").hidden); };
 $("forget-all").onclick = async () => {
   if ($("forget-all").dataset.sure !== "yes") {
     $("forget-all").dataset.sure = "yes";
@@ -276,8 +340,7 @@ $("forget-all").onclick = async () => {
   welcome();
   settings();
 };
-$("ai-out").onclick = async () => { await store.remove("key"); delete saved.key; toggle(false); welcome(); };
-$("google-out").onclick = async () => { await disconnectGoogle(); token = null; toggle(false); welcome(); };
+$("google-out").onclick = async () => { await disconnectGoogle(); token = null; leave(); };
 $("new").onclick = () => { engine?.terminate(); engine = null; toggle(false); welcome(); };
 $("stop").onclick = () => busy?.stop.abort();
 
@@ -296,7 +359,7 @@ $("text").onkeydown = (e) => {
 chrome.tabs.onActivated.addListener(locate);
 chrome.tabs.onUpdated.addListener((_, change) => { if (change.url || change.title) locate(); });
 
-saved = await store.get();
-token = saved.key ? await googleToken(false) : null;
+await refresh();
+token = await googleToken(false);
 await locate();
 welcome();

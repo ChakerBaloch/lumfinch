@@ -1,5 +1,7 @@
-// The AI that does the thinking. One OpenRouter sign-in covers GPT, Claude, Gemini and others, paid from the person's own credit.
-// ChatGPT and Claude subscriptions cannot be used here: their makers allow those sign-ins only in their own apps.
+// The AI that does the thinking: the person's own ChatGPT plan (chatgpt.js), or another AI paid through OpenRouter.
+// Anthropic and Google do not offer their plans to other apps, so Claude and Gemini are only there through OpenRouter.
+import { askChatGPT } from "./chatgpt.js";
+
 const ROUTER = "https://openrouter.ai";
 const SPEND_LIMIT = 10;     // dollars, suggested on OpenRouter's page; the person can change it there
 
@@ -38,39 +40,45 @@ const TROUBLE = {
 };
 
 // One call. Returns { result } or { error }, where the error is a sentence for the person.
-export async function think({ key, choice, job, signal }) {
-  const ai = CHOICES.find((c) => c.key === choice) ?? CHOICES[0];
+export async function think({ saved, job, signal }) {
   let again = "";
   for (let n = 0; n < 2; n++) {
-    let r, body;
+    const prompt = job.prompt + again;
+    const out = saved.choice === "chatgpt" ? await askChatGPT({ model: saved.model, job, prompt, signal }) : await askRouter({ saved, job, prompt, signal });
+    if (out.error) return out;
     try {
-      r = await fetch(`${ROUTER}/api/v1/chat/completions`, {
-        method: "POST", signal,
-        headers: { Authorization: `Bearer ${key}`, "Content-Type": "application/json", "X-Title": "Lumfinch" },
-        body: JSON.stringify({
-          model: ai.model,
-          max_tokens: job.stage === "design" ? 32000 : 12000,
-          messages: [
-            { role: "system", content: [{ type: "text", text: job.instructions, cache_control: { type: "ephemeral" } }] },
-            { role: "user", content: job.prompt + again },
-          ],
-          response_format: { type: "json_schema", json_schema: { name: job.stage, strict: true, schema: job.schema } },
-          provider: { require_parameters: true, data_collection: "deny" },     // only companies that do not keep it for training
-        }),
-      });
-      body = await r.json();
-    } catch (e) {
-      if (signal?.aborted) throw e;
-      return { error: "I could not reach the AI. Check your internet connection and try again." };
-    }
-    const code = r.ok ? body.error?.code : r.status;
-    if (code) return { error: TROUBLE[code] ?? `The AI could not answer: ${body.error?.message ?? code}` };
-    const text = body.choices?.[0]?.message?.content ?? "";
-    try {
-      const result = JSON.parse(text.replace(/^\s*```(?:json)?\s*|\s*```\s*$/g, ""));
+      const result = JSON.parse(out.text.replace(/^\s*```(?:json)?\s*|\s*```\s*$/g, ""));
       if (job.schema.required.every((k) => k in result)) return { result };
     } catch { /* asked once more below */ }
     again = "\n\nYour last answer was not complete JSON. Answer again, shorter, following the schema exactly.";
   }
   return { error: "The AI gave an answer I could not read. Please try again, or choose another AI in Settings." };
+}
+
+async function askRouter({ saved, job, prompt, signal }) {
+  const ai = CHOICES.find((c) => c.key === saved.choice) ?? CHOICES[0];
+  let r, body;
+  try {
+    r = await fetch(`${ROUTER}/api/v1/chat/completions`, {
+      method: "POST", signal,
+      headers: { Authorization: `Bearer ${saved.key}`, "Content-Type": "application/json", "X-Title": "Lumfinch" },
+      body: JSON.stringify({
+        model: ai.model,
+        max_tokens: job.stage === "design" ? 32000 : 12000,
+        messages: [
+          { role: "system", content: [{ type: "text", text: job.instructions, cache_control: { type: "ephemeral" } }] },
+          { role: "user", content: prompt },
+        ],
+        response_format: { type: "json_schema", json_schema: { name: job.stage, strict: true, schema: job.schema } },
+        provider: { require_parameters: true, data_collection: "deny" },     // only companies that do not keep it for training
+      }),
+    });
+    body = await r.json();
+  } catch (e) {
+    if (signal?.aborted) throw e;
+    return { error: "I could not reach the AI. Check your internet connection and try again." };
+  }
+  const code = r.ok ? body.error?.code : r.status;
+  if (code) return { error: TROUBLE[code] ?? `The AI could not answer: ${body.error?.message ?? code}` };
+  return { text: body.choices?.[0]?.message?.content ?? "" };
 }

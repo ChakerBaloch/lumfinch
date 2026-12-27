@@ -19,15 +19,22 @@
 
   <section id="settings" hidden aria-label="Settings">
     <h2>AI</h2>
-    <div id="choices" role="radiogroup" aria-label="AI"></div>
-    <p class="note">The AI you choose receives what you type and the parts of the sheet it needs, through OpenRouter. This can include names and other details in the sheet.</p>
-    <div class="row"><button id="ai-out">Sign out of the AI</button><button id="google-out">Disconnect Google</button></div>
+    <div id="chatgpt"></div>
+    <details id="others">
+      <summary>Use Claude, Gemini or GPT without a ChatGPT plan</summary>
+      <p class="note">These need an OpenRouter account with credit. You pay there for what you use.</p>
+      <div id="choices" class="row"></div>
+    </details>
+    <p class="note">The AI you use receives what you type and the parts of the sheet it needs. This can include names and other details in the sheet.</p>
+    <h2>Google</h2>
+    <button id="google-out">Disconnect Google</button>
     <h2>What I remember</h2>
     <ul id="memories"></ul>
     <button id="forget-all" class="danger">Forget everything</button>
-    <p class="note">Your memory and sign-ins stay in this Chrome profile. Lumfinch has no server of its own.</p>
+    <p class="note">Your memory stays in this Chrome profile. The ChatGPT sign-in is forgotten when Chrome closes. Lumfinch has no server of its own.</p>
   </section>
 
+  <p id="plan" hidden>Using ChatGPT plan <a href="https://chatgpt.com/settings/usage" target="_blank" rel="noopener">Manage usage</a></p>
   <form id="ask">
     <textarea id="text" rows="2" aria-label="Your message" placeholder="Ask a question or say what to change"></textarea>
     <button id="send" type="submit">Send</button>
