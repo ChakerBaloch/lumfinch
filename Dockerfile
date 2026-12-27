@@ -15,6 +15,7 @@ COPY tools/ /app/tools/
 COPY tests/ /app/tests/
 COPY skills/ /app/skills/
 COPY evals/ /app/evals/
+COPY extension/engine/ /app/extension/engine/
 RUN chmod 755 /app/tools/sheet.py && ln -s /app/tools/sheet.py /usr/local/bin/sheet && ln -s /usr/bin/python3 /usr/local/bin/python
 
 ENV CODEX_HOME=/auth PYTHONUNBUFFERED=1 PYTHONDONTWRITEBYTECODE=1

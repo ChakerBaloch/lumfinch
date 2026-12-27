@@ -1,0 +1,9 @@
+{
+  "name": "lumfinch-chrome",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "license": "Apache-2.0",
+  "scripts": { "build": "node build.mjs" },
+  "dependencies": { "pyodide": "314.0.8" }
+}

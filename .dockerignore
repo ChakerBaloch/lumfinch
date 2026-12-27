@@ -4,4 +4,7 @@
 !tools/
 !skills/
 !evals/
+!extension/
+extension/*
+!extension/engine/
 **/__pycache__
