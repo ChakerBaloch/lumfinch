@@ -62,10 +62,28 @@ its folder. The client ID in `src/manifest.json` belongs to `knmiolillcfndcnjino
 
 `tests/test_extension.py` covers the engine and runs with the other tests.
 
-## Before it can go in the Chrome Web Store
+## Status
 
-- OpenAI offers plan use to open-source and locally hosted apps. This repository has to be public for that, and a paid version needs
-  [OpenAI's approval](https://openai.com/form/sign-in-with-chatgpt-interest/). The button also needs OpenAI's official logo.
-- Google must verify the app, because it asks to see and change spreadsheets. This needs a home page and a privacy policy.
-- A Web Store developer account, a listing with screenshots, and answers about how data is used.
-- The Web Store gives the extension a new ID, which needs its own OAuth client ID.
+**26 December 2026:** Chaker Baloch tried the extension in Chrome with their own ChatGPT account and reported that it works. They did not list
+the steps they tried.
+
+| | Checked by |
+|---|---|
+| Signing in with a real ChatGPT account | Chaker Baloch, in Chrome |
+| Google's real sign-in page opens for this client ID | A check in Chrome, without signing in |
+| Both sign-ins, questions, a written program, removing an entry, usage limits, expired sign-ins | Automatic checks in Chrome, with imitations of Google and the AI |
+| The engine: edits, checks, memory | `tests/` |
+
+Not confirmed one by one with real accounts: each kind of change, building new pages and dashboards, Claude and Gemini through OpenRouter.
+
+**What it cannot do yet**
+
+- Work with Excel files, or with a sheet that is not open in front of you.
+- Look at a picture of a page it has built, as the terminal version does.
+- Stay signed in to ChatGPT after Chrome restarts or the extension is reloaded. One click connects again.
+- Be used by everyone: the Google sign-in is in testing, so only listed test users can connect.
+- Share its memory with the terminal version or another computer.
+
+## Publishing
+
+It is not in the Chrome Web Store. What is needed, what it costs, and the texts and pictures are in [`publishing/`](publishing/README.md).

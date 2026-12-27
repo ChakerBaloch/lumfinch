@@ -4,6 +4,6 @@
   "private": true,
   "type": "module",
   "license": "Apache-2.0",
-  "scripts": { "build": "node build.mjs" },
+  "scripts": { "build": "node build.mjs", "package": "node pack.mjs" },
   "dependencies": { "pyodide": "314.0.8" }
 }
