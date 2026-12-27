@@ -683,6 +683,13 @@ class Edit:
         found = [r for r in body if self.matches(r, where)]
         first, test = f"${letter(c)}{body[0] + 1}", next(k for k in where if k != "column")
         value = str(where[test]).replace('"', '""')
+        if test in ("above", "below"):
+            try:
+                value = f"{float(where[test]):.15g}"
+            except (TypeError, ValueError):
+                raise EditError(f"{where[test]!r} is not a number")
+            if not re.fullmatch(r"-?[\d.]+(e[+-]?\d+)?", value):
+                raise EditError(f"{where[test]!r} is not a number")
         formula = {"is": f'={first}="{value}"' if not isinstance(where[test], (int, float)) else f"={first}={where[test]}",
                    "contains": f'=ISNUMBER(SEARCH("{value}",{first}))', "empty": f'={first}=""' if where[test] else f'={first}<>""',
                    "above": f"=AND(ISNUMBER({first}),{first}>{value})", "below": f"=AND(ISNUMBER({first}),{first}<{value})"}[test]

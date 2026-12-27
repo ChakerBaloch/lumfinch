@@ -170,6 +170,12 @@ Lumfinch runs in an isolated container: no administrator rights, a read-only sys
 - **The agent could technically read its own sign-ins and your Google key.** It is only instructed not to. Avoid jobs that involve untrusted
   content, share only the sheets it needs with the service account, and keep secrets out of `workspace/`.
 
+- **Text in a sheet can try to give the AI orders.** The AI is told to treat it as data, but no AI is perfect at that. Do not use this version
+  with sheets from people you do not trust. The [Chrome extension](extension/README.md) limits much more strictly what an AI can do.
+- **Google's rule for AI tools.** This version calls the Google Sheets API directly, with your own service account. From 1 February 2027
+  Google [requires](https://workspace.google.com/terms/ai-tools/) its MCP server for tools driven by an AI, except for internal use that a
+  Google Workspace administrator has certified. The Chrome extension follows this rule. This version does not yet, and may stop working.
+
 To undo a change, use File > Version history in Google Sheets. To end access, stop sharing the sheet and run `./lumfinch sheet disconnect`.
 
 ## Development

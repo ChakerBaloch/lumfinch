@@ -15,6 +15,7 @@
 - An early Chrome extension: a panel beside the open Google Sheet, using the same planner, edits and checks.
 - In the extension: "Continue with ChatGPT", which uses your own ChatGPT plan. OpenRouter is now only an option in Settings.
 - In the extension: Lumfinch opens only the Google Sheets you pick, each picked once on Google's own page.
+- Formulas that could carry data out of a sheet are recognized in every spelling, and the extension checks everything it sends once more.
 - In the extension: Google Sheets is reached through Google's MCP server, as Google requires of AI tools from 1 February 2027. Google's
   own approval questions are shown in the panel. Notes about sheets are erased after 29 days and on **Disconnect Google**.
 - In the extension: programs written by the AI run in a sandboxed page, without network, sign-ins or access to the extension.

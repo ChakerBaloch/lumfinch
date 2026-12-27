@@ -41,7 +41,24 @@ ATTRIBUTES = ROW | {"rows", "entries", "headings", "columns", "do"} | set(
     "year month day weekday isoweekday isoformat days".split())
 BUILTINS = {f.__name__: f for f in (len, range, min, max, sum, sorted, enumerate, zip, any, all, abs, round, int, float, str, bool, list, dict, set,
                                     tuple, reversed, next, iter, map, filter, isinstance)}
-OUTSIDE = re.compile(r"\b(IMPORT\w*|IMAGE|HYPERLINK|GOOGLEFINANCE|GOOGLETRANSLATE|WEBSERVICE|QUERY|INDIRECT|AI|GEMINI)\s*\(", re.I)
+# Functions that can carry what is in the sheet to another place, or hide such a function in text. A name without a bracket counts too:
+# LAMBDA(f, f(...))(IMAGE) calls it all the same. AI alone may be the column AI.
+OUTSIDE = re.compile(r"\b(?:(?:IMPORT(?:DATA|FEED|HTML|RANGE|XML)|IMAGE|HYPERLINK|GOOGLEFINANCE|GOOGLETRANSLATE|WEBSERVICE|QUERY|INDIRECT|GEMINI)\b(?!\s*!)|(?:IMPORT\w*|AI)\s*\()", re.I)
+QUOTED = re.compile(r"\"(?:[^\"]|\"\")*\"|'(?:[^']|'')*'")     # texts, and names of pages
+
+
+def outside(formula):
+    """Whether a formula could send data elsewhere."""
+    return bool(OUTSIDE.search(QUOTED.sub('""', str(formula))))
+
+
+def formulas(x):
+    """Every text in a design or request that Google could take for a formula."""
+    if isinstance(x, dict):
+        x = list(x.values())
+    if isinstance(x, (list, tuple)):
+        return [f for v in x for f in formulas(v)]
+    return [x] if isinstance(x, str) and x.lstrip().startswith("=") else []
 
 
 class ProgramError(Exception):
@@ -310,7 +327,7 @@ def permitted(steps, allow, columns, raw):
             beyond = [c for c in touched if c not in known | added]
             if beyond:
                 raise edits.EditError(f"the request does not call for changing {', '.join(beyond)}")
-        if op == "set_cell" and args.get("formula") and OUTSIDE.search(str(args["value"])):
+        if op == "set_cell" and args.get("formula") and outside(args["value"]):
             raise edits.EditError("that formula could send data elsewhere")
         before = edits.fold(page.names()[page.column(args["column"])]) if op == "rename_column" and "column" in args else None
         edit.do(s)

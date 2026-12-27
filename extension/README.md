@@ -37,7 +37,7 @@ the reload button there.
 **Google.** People pick each sheet once, on Google's own page, and Lumfinch can open only those. This needs the client ID in
 `src/client.js`. To set it up in a Google Cloud project:
 
-1. Turn on the **Google Picker API**, the **Google Drive API** (the picker belongs to it), the **Google Sheets API** and the **Sheets MCP API**.
+1. Turn on the **Google Picker API**, the **Google Sheets API** and the **Sheets MCP API**.
 2. Under **Data Access**, add the permission `https://www.googleapis.com/auth/drive.file`.
 3. Under **Clients**, create a client of the type **Web application**, with this authorized redirect URI:
    `https://<extension ID>.chromiumapp.org/google`. The extension ID is shown in `chrome://extensions`. Tick **Use this client for an

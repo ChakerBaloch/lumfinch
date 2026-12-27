@@ -113,6 +113,9 @@ class Session:
     def request(self, method, url, timeout=None, params=None, json=None):
         from json import dumps
         from urllib.parse import urlencode
+        # Whatever happened before, nothing that could carry data out of the sheet is ever sent.
+        if json is not None and any(program.outside(f) for f in program.formulas(json)):
+            raise edits.EditError("that formula could send data elsewhere")
         if params:
             url += "?" + urlencode(params, doseq=True)
         status, text = self.send(method, url, None if json is None else dumps(json))
@@ -286,7 +289,7 @@ class Desk:
             program.permitted(steps, plan["allow"], plan["change_columns"], raw)
         elif not 1 <= len(steps) <= 8:
             raise edits.EditError("no steps, or too many")
-        elif any(s["args"].get("formula") and program.OUTSIDE.search(str(s["args"].get("value", ""))) for s in steps):
+        elif any(s["args"].get("formula") and program.outside(s["args"].get("value", "")) for s in steps):
             raise edits.EditError("that formula could send data elsewhere")
         edit = edits.Edit(edits.Page(raw))
         for s in steps:
@@ -477,8 +480,6 @@ class Desk:
                 return {"reply": out["cannot"]}
             try:
                 spec = self.fill(json.loads(out["design"]))
-                if program.OUTSIDE.search(json.dumps(spec, ensure_ascii=False)):
-                    raise design.SpecError("a formula uses a function that is not allowed")
                 self.sheet.build(copy.deepcopy(spec), dry_run=True)
                 break
             except (design.SpecError, edits.EditError, sheets.SheetError, ValueError, KeyError, TypeError, AttributeError, IndexError) as e:
@@ -523,9 +524,11 @@ class Desk:
                 for r in page.of("data", "group"):
                     if page.kind(r) == "group":
                         if source.get("sections", True):
-                            b["rows"].append({"section": page.rows[r][0]["t"]})
+                            b["rows"].append({"section": carried(page.rows[r][0], "text")})
                         continue
                     b["rows"].append([None if c is None else carried(page.cell(r, c), col.get("type", "text")) for c, col in zip(at, plain)])
+        if any(program.outside(f) for f in program.formulas(spec)):
+            raise design.SpecError("a formula uses a function that is not allowed")
         return spec
 
 

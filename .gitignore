@@ -2,3 +2,5 @@ workspace/*
 !workspace/.gitkeep
 __pycache__/
 secrets/
+.env*
+*.pem
