@@ -16,7 +16,7 @@ Rules and prices were checked on 26 December 2026. **Nothing here has been submi
 | Chrome Web Store account | US$5, once |
 | Domain name | About US$10 to 11 a year for a .com sold at cost; other sellers and endings differ |
 | Website for two pages | Free plans are enough |
-| Google's review of the app | No fee is mentioned in Google's guides. The paid security assessment is for "restricted" permissions, which Lumfinch does not use |
+| Google's check of the app | No fee is mentioned in Google's guides. Lumfinch asks only for a permission that Google calls non-sensitive |
 | Use of AI | Each person uses their own ChatGPT plan or OpenRouter credit |
 
 ## Must be settled first
@@ -30,20 +30,20 @@ Rules and prices were checked on 26 December 2026. **Nothing here has been submi
    [open-source and locally hosted apps](https://developers.openai.com/siwc/token-sharing-open-source). Making the repository public is the
    clear way to fit that. For anything else, ask OpenAI through its
    [form](https://openai.com/form/sign-in-with-chatgpt-interest/). It is a preview, so its rules can change.
-3. **Which sheets Lumfinch may open.** The texts describe what the code does today: all sheets. See the last section for the other choice.
+3. **Picking sheets with real Google.** This has been tested only with an imitation of Google. It must work with a real account first.
 4. **The ChatGPT logo.** OpenAI wants its approved logo on **Continue with ChatGPT**. The button has the right words but no logo yet. The
    one-time note about plan use, the "Using ChatGPT plan" label and the **Manage usage** link are there.
 
 ## Keeping one extension ID
 
-The Google client ID works for one extension ID only. The present ID, `knmiolillcfndcnjinogljjgdaanbbpm`, comes from the place of the folder on
-one computer, so the store will give a different one. It is given at the first upload and then stays the same for every update.
+Google sends people back to an address that contains the extension ID. The present ID, `knmiolillcfndcnjinogljjgdaanbbpm`, comes from the place of the
+folder on one computer, so the store will give a different one. It is given at the first upload and then stays the same for every update.
 
 1. Upload the package as a draft. Do not submit it.
 2. In the dashboard, open **Package > View public key**. Copy the text between the BEGIN and END lines, as one line.
 3. Put it in `src/manifest.json` as `"key": "..."`. It is public, not a secret. From then on the unpacked copy has the store's ID too.
-4. In the Google Cloud project, make a new OAuth client of the type **Chrome Extension** for that ID. Put its client ID in
-   `src/manifest.json`.
+4. In the Google Cloud project, open the client of the type **Web application** and add the redirect URI
+   `https://<store ID>.chromiumapp.org/google`. The client ID stays the same.
 5. Build, reload, and check that the ID in `chrome://extensions` is the store's. Then try both sign-ins again.
 6. Raise the version in `package.json`, run `npm run package`, and upload that.
 
@@ -59,22 +59,11 @@ sign-ins do not depend on the ID.
 4. Verify the domain in Google Search Console, with an account that owns the Google Cloud project.
 5. Open the store account and pay the fee. Use an email address you will keep; it cannot be changed later.
 6. Upload the draft and follow "Keeping one extension ID".
-7. In Google Cloud, fill in **Branding**, set the app to **In production**, and ask for verification. For all sheets, Google also wants a
-   reason and a short video of the sign-in and what Lumfinch does with a sheet. Its guide says up to 10 days. Until it is approved, people see
-   a warning, and only 100 new users can connect.
+7. In Google Cloud, fill in **Branding**, remove the old permission for all spreadsheets under **Data Access**, set the app to
+   **In production**, and choose **Verify Branding**. Google says this usually takes minutes, or 2 to 3 business days if a person has to look.
+   Google asks for proof that you own the domains used by the app. It is not clear from its guides how it treats `chromiumapp.org`, which
+   belongs to Chrome extensions, so watch for a question about that.
 8. Fill in the store page from `listing.md` and submit. Most reviews take a few days, some a few weeks. New developers and sensitive
    permissions get a closer look.
 
 Before the repository becomes public, check its whole history for keys, and for names or sheets that should not be seen.
-
-## If Lumfinch only opens the sheets people pick
-
-This needs the permission `drive.file` in place of `spreadsheets`, and a Google window in which people pick each sheet once. That is new
-work in the code. Google's extra review and video are then not needed; the check of the name, home page and privacy policy stays.
-
-| Where | Replace with |
-|---|---|
-| `site/privacy.html`, "Your Google Sheets", first paragraph | Google's permission covers only the spreadsheets you pick for Lumfinch. It cannot open your other files. |
-| `site/index.html`, "What you allow", Google | Lumfinch can see and change only the spreadsheets you pick. |
-| `listing.md`, detailed description, "Your data" | Google's permission covers only the sheets you pick. |
-| `listing.md`, `identity` and Google's review | Use the version marked "picked sheets" |

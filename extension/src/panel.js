@@ -1,19 +1,20 @@
 // The side panel: shows the chat, holds the sign-ins, and carries messages between the person, the AI and the engine.
 import { CHOICES, signIn, think } from "./ai.js";
 import { USAGE, account, lastAccount, models, signInChatGPT, signOutChatGPT } from "./chatgpt.js";
-import { disconnectGoogle, dropToken, googleToken, sheetIn } from "./google.js";
+import { chooseSheet, disconnectGoogle, dropToken, googleAccount, googleToken, reconnect, sheetIn } from "./google.js";
 
 const $ = (id) => document.getElementById(id);
 const PROGRAM_SECONDS = 15;
 const store = chrome.storage.local;
 let saved = {}, sheet = null, token = null, engine = null, runner = null;
 let plan = null, before = null;     // the ChatGPT account that is signed in, and the one used last
+let google = { sheets: [], email: "" };       // the sheets the person picked, and their Google account
 let busy = null;        // the request in progress: { stop: AbortController, sheet }
 
 const thinking = () => (saved.choice === "chatgpt" ? Boolean(plan) : Boolean(saved.key));     // is there an AI to ask?
 
 async function refresh() {
-  [saved, plan, before] = await Promise.all([store.get(), account(), lastAccount()]);
+  [saved, plan, before, google] = await Promise.all([store.get(), account(), lastAccount(), googleAccount()]);
 }
 
 // --- Showing things. Only text is ever inserted, never HTML from an AI or a sheet ---
@@ -84,7 +85,7 @@ function askPerson(question) {
 }
 
 function mode() {       // what the message box can do now
-  const ready = thinking() && token && sheet;
+  const ready = thinking() && token && sheet && google.sheets.includes(sheet.id);
   $("send").hidden = Boolean(busy && !answer);
   $("stop").hidden = !busy;
   $("text").disabled = !ready || Boolean(busy && !answer);
@@ -158,7 +159,7 @@ async function work(message) {
       value = job.do === "ask" ? await askPerson(job.question) : await confirmChange(job);
     }
     if (busy.stop.signal.aborted) throw new DOMException("stopped", "AbortError");
-    if (job.do === "ask" || job.do === "confirm") token = (await googleToken(false)) ?? token;    // they may have taken a while
+    if (job.do === "ask" || job.do === "confirm") token = (await googleToken()) ?? token;    // they may have taken a while
     if (job.do === "status" && /change|Building/.test(job.text)) busy.sent = true;
     reply = await call(engine, { token, message: { type: "resume", value } });
   }
@@ -171,16 +172,18 @@ async function request(text, study = false) {
   mode();
   status("Starting");
   try {
-    token = (await googleToken(false)) ?? token;
+    token = (await googleToken()) ?? token;
     let done = await work(study ? { study } : { text });
     if (done.sign_in) {         // Google's sign-in had expired and nothing was changed yet
-      await dropToken(token);
-      token = await googleToken(false);
+      await dropToken();
+      token = await googleToken();
       if (token) done = await work(study ? { study } : { text });
     }
     status("");
     say(done.reply, done.problem ? "problem" : "");
     offer(done.next);
+    if (done.sign_in && !token) show(make("div", { className: "row" }, againButton()));
+    if (done.no_access) show(chooseButtons("Choose this sheet again"));
     if (busy.usage) show(make("div", { className: "row" }, button("Manage usage", () => chrome.tabs.create({ url: USAGE }), "main")));
     if (busy.signIn) {
       await refresh();
@@ -215,6 +218,21 @@ async function connectChatGPT(another = false) {
 
 const chatgptButton = () => button("Continue with ChatGPT", (e) => guarded(e.target, () => connectChatGPT()), "chatgpt");
 
+const againButton = () => button("Continue with Google", (e) => guarded(e.target, async () => { token = await reconnect(); }), "main");
+
+function chooseButtons(label) {
+  const choose = (another) => (e) => guarded(e.target, async () => {
+    try {
+      token = await chooseSheet(sheet.id, another);
+    } finally {
+      await refresh();
+    }
+  });
+  const row = make("div", { className: "row" }, button(label, choose(false), "main"));
+  if (google.email) row.append(button("Use another Google account", choose(true), "quiet"));
+  return row;
+}
+
 async function guarded(b, action) {
   b.disabled = true;
   try {
@@ -243,9 +261,11 @@ function welcome() {
     step("You're using your ChatGPT plan", "What you ask here counts toward your ChatGPT plan. You can see and limit it in ChatGPT's settings.", make("div", { className: "row" },
       button("Got it", async () => { await store.set({ planSeen: true }); saved.planSeen = true; welcome(); }, "main"),
       button("Manage usage", () => chrome.tabs.create({ url: USAGE }))));
-  } else if (!token) {
-    step("Connect Google Sheets", "Google will ask you to let Lumfinch see and change your spreadsheets. It opens only the one in front of you, and only when you ask for something.",
-      button("Connect Google", (e) => guarded(e.target, async () => { token = await googleToken(true); }), "main"));
+  } else if (sheet && !google.sheets.includes(sheet.id)) {
+    step(google.sheets.length ? "Use Lumfinch with this sheet" : "Connect this sheet", "Google asks for your permission and then shows this sheet. Pick it there, and you come back here." +
+      "\n\nLumfinch can open only the sheets you pick. You do this once for each sheet.", chooseButtons("Choose this sheet"));
+  } else if (sheet && !token) {
+    step("Continue with Google", "Google wants to check that it is you.", againButton());
   } else if (!sheet) {
     step("Open a Google Sheet", "Go to a tab with a spreadsheet, and I will work with that one.");
   } else {
@@ -300,6 +320,8 @@ function settings() {
     await refresh();
     leave();
   }, "quiet"));
+  $("google").textContent = google.sheets.length ? `${google.email ? `${google.email}: ` : ""}${google.sheets.length} ${google.sheets.length === 1 ? "sheet" : "sheets"} picked` : "Not connected";
+  $("google-out").hidden = !google.sheets.length;
   const memory = saved.state?.memory ?? {}, items = memory.items ?? [], sheets = Object.entries(memory.sheets ?? {});
   const line = (text, small, forget) => make("li", {}, make("span", {}, text, make("small", {}, small)), button("Forget", async () => {
     forget();
@@ -340,7 +362,7 @@ $("forget-all").onclick = async () => {
   welcome();
   settings();
 };
-$("google-out").onclick = async () => { await disconnectGoogle(); token = null; leave(); };
+$("google-out").onclick = async () => { await disconnectGoogle(); token = null; await refresh(); leave(); };
 $("new").onclick = () => { engine?.terminate(); engine = null; toggle(false); welcome(); };
 $("stop").onclick = () => busy?.stop.abort();
 
@@ -360,6 +382,6 @@ chrome.tabs.onActivated.addListener(locate);
 chrome.tabs.onUpdated.addListener((_, change) => { if (change.url || change.title) locate(); });
 
 await refresh();
-token = await googleToken(false);
+token = await googleToken();
 await locate();
 welcome();

@@ -140,13 +140,17 @@ def guide(name):
     return (GUIDES / name / "SKILL.md").read_text().split("\n---\n", 1)[-1].strip()
 
 
+def no_access(error):
+    return "returned 403" in str(error) or "returned 404" in str(error)
+
+
 def friendly(error):
     """What went wrong with Google, for someone who has never heard of a status code."""
     text = str(error)
     if "not supported for this document" in text:
         return "This is an Excel file that is open in Google Sheets. Choose **File > Save as Google Sheets**, open the new copy, and ask me again."
     if "returned 403" in text or "returned 404" in text:
-        return "Google did not let me open or change this sheet. Check that your Chrome profile uses the Google account that can edit it."
+        return "Google did not let me open or change this sheet. Choose it again, with a Google account that can edit it."
     if "returned 429" in text:
         return "Google asks me to slow down. Please try again in a minute."
     if "could not be reached" in text:
@@ -184,7 +188,8 @@ class Desk:
             said = friendly(e) if isinstance(e, sheets.SheetError) else str(e)
             if self.session.changed:
                 said = f"{said}\n\nA change may already have been made, so please look at the page before you ask again."
-            reply = {"reply": said, "problem": True, "sign_in": "returned 401" in str(e) and not self.session.changed}
+            reply = {"reply": said, "problem": True, "sign_in": "returned 401" in str(e) and not self.session.changed,
+                     "no_access": no_access(e)}
         except edits.EditError as e:
             reply = {"reply": f"I could not do that safely, so nothing was changed. The reason: {e}.", "problem": True}
         if not reply.get("sign_in"):
@@ -421,7 +426,7 @@ class Desk:
                 prompt += f"\nOther pages: {json.dumps([t['tab'] for t in tabs[6:]], ensure_ascii=False)}"
             out = yield from self.model("study", STUDY, prompt, STUDY_SCHEMA)
         except (sheets.SheetError, Asked) as e:
-            return {"do": "done", "changed": False, "problem": True, "sign_in": "returned 401" in str(e),
+            return {"do": "done", "changed": False, "problem": True, "sign_in": "returned 401" in str(e), "no_access": no_access(e),
                     "reply": friendly(e) if isinstance(e, sheets.SheetError) else str(e)}
         self.memory.state["sheets"][self.place] = out["about"][:900]
         return {"do": "done", "changed": False, "reply": out["about"], "next": out["next"][:3]}

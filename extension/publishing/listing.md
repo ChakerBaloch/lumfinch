@@ -32,7 +32,7 @@ Blanks are written `[LIKE THIS]`. Labels in the dashboard may differ a little.
 >
 > YOUR DATA
 > • The AI you choose receives what you type and the parts of the sheet needed for it. This can include names and other details in the sheet.
-> • Google's permission covers all your spreadsheets. Lumfinch opens only the one in front of you, and only when you ask for something.
+> • Lumfinch can open only the sheets you pick, on Google's own page. You pick each sheet once.
 > • Lumfinch has no server, no ads and no tracking.
 >
 > AI can make mistakes. Check important results.
@@ -54,8 +54,7 @@ panel. The sheet and the people in it are invented, and the AI's words were writ
 |---|---|
 | `sidePanel` | Lumfinch is a panel beside the sheet. This is its whole interface. |
 | `storage` | Keeps the person's settings, sign-ins and what they asked Lumfinch to remember, in their own Chrome. |
-| `identity` (all sheets) | Signs the person in to Google, so that Lumfinch can read and change the spreadsheet in front of them when they ask. Also used for the optional OpenRouter sign-in. |
-| `identity` (picked sheets) | Signs the person in to Google, so that Lumfinch can read and change the spreadsheets they picked. Also used for the optional OpenRouter sign-in. |
+| `identity` | Signs the person in to Google, so that Lumfinch can read and change the spreadsheets they picked. Also used for the optional OpenRouter sign-in. |
 | `declarativeNetRequestWithHostAccess` | Used only during the ChatGPT sign-in. OpenAI returns the person to an address on their own computer (127.0.0.1). One temporary rule sends that single address to a page inside the extension, and is removed when the sign-in ends. |
 | `https://docs.google.com/spreadsheets/*` | Reads the address and title of the open spreadsheet, so that Lumfinch works on the right one. It adds nothing to the page and does not read the page. |
 | `https://auth.openai.com/*` | Signs the person in to ChatGPT and out again. |
@@ -69,7 +68,7 @@ is in the package. But the AI can write a small program that Lumfinch then runs,
 
 | Kind | Tick | Why |
 |---|---|---|
-| Personally identifiable information | Yes | The email address of the ChatGPT account; names and other details in a sheet |
+| Personally identifiable information | Yes | The email addresses of the ChatGPT and Google accounts; names and other details in a sheet |
 | Authentication information | Yes | Sign-ins for Google, ChatGPT and OpenRouter |
 | Website content | Yes | The contents of the sheet, and what the person types |
 | Health, financial, personal communications, location | Your decision | Not asked for, but a sheet can contain them. Ticking them is the careful choice |
@@ -86,16 +85,6 @@ match the code.
 
 **App name:** Lumfinch · **Support email:** `[CONTACT EMAIL]` · **Domain:** `[DOMAIN]`
 
-**Reason, all sheets** (`https://www.googleapis.com/auth/spreadsheets`):
+**Permission:** `https://www.googleapis.com/auth/drive.file`. Google lists it as non-sensitive, so no video or long reason should be needed. If Google asks:
 
-> Lumfinch is a panel beside Google Sheets. The user opens any of their spreadsheets and asks, in plain words, a question or for a change. Lumfinch reads that spreadsheet, answers, and writes the change the user asked for. Read-only access is not enough, because it edits cells, rows and pages. It opens only the spreadsheet in the active tab, and only when the user makes a request.
-
-Google may ask why `drive.file` is not enough. An honest answer: people would have to pick each spreadsheet in a second window, although they
-already have it open. Google may not accept this.
-
-**Reason, picked sheets** (`https://www.googleapis.com/auth/drive.file`):
-
-> Lumfinch reads and changes only the spreadsheets that the user picks for it.
-
-**Video, for all sheets:** show the Google permission page with the app's name, then a question about a sheet, then a change with its "Go ahead". Use a
-sheet with invented data.
+> Lumfinch is a panel beside Google Sheets. It reads and changes only the spreadsheets that the user picks for it in Google's own file picker, and only when the user asks a question or asks for a change.

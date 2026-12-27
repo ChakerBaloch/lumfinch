@@ -2,10 +2,10 @@
 // Chrome does not allow an extension to fetch code later, so everything it runs is inside.
 import { cp, mkdir, readFile, readdir, rm, writeFile } from "node:fs/promises";
 import { existsSync } from "node:fs";
-import { dirname, join } from "node:path";
+import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
-const here = dirname(fileURLToPath(import.meta.url)), root = dirname(here), dist = join(here, "dist");
+const here = dirname(fileURLToPath(import.meta.url)), root = dirname(here), dist = process.env.LUMFINCH_OUT ? resolve(process.env.LUMFINCH_OUT) : join(here, "dist");
 const python = join(here, "node_modules", "pyodide");
 if (!existsSync(python)) {
   console.error("Python for the browser is missing. Run `npm install` in extension/ first.");
@@ -30,7 +30,7 @@ await writeFile(join(dist, "files.json"), JSON.stringify(files));
 
 const manifest = JSON.parse(await readFile(join(dist, "manifest.json"), "utf8"));
 manifest.version = JSON.parse(await readFile(join(here, "package.json"), "utf8")).version;
-if (config.google_client_id) manifest.oauth2.client_id = config.google_client_id;
+if (config.google_client_id) await writeFile(join(dist, "client.js"), `export const GOOGLE_CLIENT = ${JSON.stringify(config.google_client_id)};\n`);
 await writeFile(join(dist, "manifest.json"), JSON.stringify(manifest, null, 2));
 await cp(join(root, "LICENSE"), join(dist, "LICENSE"));
 await cp(join(root, "NOTICE"), join(dist, "NOTICE"));

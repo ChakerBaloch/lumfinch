@@ -1,13 +1,13 @@
-// Builds the extension and makes the zip file for the Chrome Web Store. dist/ stays as it is, for trying it unpacked.
-import { cp, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
+// Makes the zip file for the Chrome Web Store. It is built in a folder of its own, so dist/ stays as it is.
+import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { execFileSync } from "node:child_process";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
-import "./build.mjs";
 
 const here = dirname(fileURLToPath(import.meta.url)), work = await mkdtemp(join(tmpdir(), "lumfinch-"));
-await cp(join(here, "dist"), work, { recursive: true });
+process.env.LUMFINCH_OUT = work;
+await import("./build.mjs");
 const manifest = JSON.parse(await readFile(join(work, "manifest.json"), "utf8"));
 delete manifest.key;        // keeps the ID of an unpacked copy; the store adds its own
 await writeFile(join(work, "manifest.json"), JSON.stringify(manifest, null, 2));

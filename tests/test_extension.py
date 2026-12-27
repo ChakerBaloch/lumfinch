@@ -208,6 +208,13 @@ class ExtensionTest(unittest.TestCase):
         engine.start({"sheet": "S1", "text": "hi", "state": {}})
         self.assertTrue(engine.resume(None)["sign_in"])
 
+    def test_a_sheet_that_was_not_picked_can_be_picked_again(self):
+        for code, expected in ((404, True), (403, True), (500, False)):
+            engine = desk.Engine(lambda *_: (code, json.dumps({"error": {"message": "no"}})))
+            engine.start({"sheet": "S1", "text": "hi", "state": {}})
+            out = engine.resume(None)
+            self.assertEqual((out["no_access"], out["changed"]), (expected, False))
+
     def test_private_data_rule_is_the_same_everywhere(self):
         self.assertEqual(memory.PRIVATE.pattern, learning.PRIVATE.pattern)
 

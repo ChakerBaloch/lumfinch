@@ -14,7 +14,8 @@
 - The Apache License 2.0.
 - An early Chrome extension: a panel beside the open Google Sheet, using the same planner, edits and checks.
 - In the extension: "Continue with ChatGPT", which uses your own ChatGPT plan. OpenRouter is now only an option in Settings.
-- In the extension: one-click Google sign-in, and `npm run package`, which makes the file for the Chrome Web Store.
+- In the extension: Lumfinch opens only the Google Sheets you pick, each picked once on Google's own page.
+- In the extension: `npm run package`, which makes the file for the Chrome Web Store.
 - Texts, pictures and a checklist for publishing the extension, in `extension/publishing/`.
 
 ### Changed

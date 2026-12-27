@@ -34,12 +34,14 @@ npm run build
 Then open `chrome://extensions`, turn on **Developer mode**, choose **Load unpacked** and pick `extension/dist`. After a new build, press
 the reload button there.
 
-**Google sign-in.** Google ties a client ID to one extension ID, and Chrome works out the ID of an unpacked extension from the place of
-its folder. The client ID in `src/manifest.json` belongs to `knmiolillcfndcnjinogljjgdaanbbpm`. If Chrome shows another ID for your copy:
+**Google.** People pick each sheet once, on Google's own page, and Lumfinch can open only those. This needs the client ID in
+`src/client.js`. To set it up in a Google Cloud project:
 
-1. In a Google Cloud project, turn on the **Google Sheets API** and set up the OAuth consent screen, with yourself as a test user.
-2. Create an **OAuth client ID** of the type **Chrome Extension**, with the ID that Chrome shows.
-3. Copy `config.example.json` to `config.json`, put the client ID in it, and build again.
+1. Turn on the **Google Picker API**, the **Google Drive API** (used only to see which account was chosen) and the **Google Sheets API**.
+2. Under **Data Access**, add the permission `https://www.googleapis.com/auth/drive.file`.
+3. Under **Clients**, create a client of the type **Web application**, with this authorized redirect URI:
+   `https://<extension ID>.chromiumapp.org/google`. The extension ID is shown in `chrome://extensions`.
+4. Put the client ID in `src/client.js`, or in a `config.json` like `config.example.json`, and build. The client secret is not needed.
 
 ## How it works
 
@@ -54,6 +56,7 @@ its folder. The client ID in `src/manifest.json` belongs to `knmiolillcfndcnjino
 
 - Removing entries, replacing more than 25 cells, and building pages ask for a yes first. The page is read again after the yes.
 - After a change may have reached Google, nothing is tried again by itself.
+- Google shows its permission page and its file picker together. The Google sign-in is held in memory only and renewed without a page.
 - The AI's key never reaches the Python code, and the Google sign-in never reaches the AI.
 - The ChatGPT sign-in is held in memory only, because OpenAI asks apps to keep it out of browser storage. An OpenRouter key and what
   Lumfinch remembers are kept by Chrome on this computer. Anyone who can use this Chrome profile can use them.
@@ -65,13 +68,12 @@ its folder. The client ID in `src/manifest.json` belongs to `knmiolillcfndcnjino
 ## Status
 
 **26 December 2026:** Chaker Baloch tried the extension in Chrome with their own ChatGPT account and reported that it works. They did not list
-the steps they tried.
+the steps they tried. That build asked Google for all sheets. **Picking single sheets came after it and has not been tried with real Google yet.**
 
 | | Checked by |
 |---|---|
 | Signing in with a real ChatGPT account | Chaker Baloch, in Chrome |
-| Google's real sign-in page opens for this client ID | A check in Chrome, without signing in |
-| Both sign-ins, questions, a written program, removing an entry, usage limits, expired sign-ins | Automatic checks in Chrome, with imitations of Google and the AI |
+| Picking a sheet, both sign-ins, questions, a written program, removing an entry, usage limits, expired sign-ins | Automatic checks in Chrome, with imitations of Google and the AI |
 | The engine: edits, checks, memory | `tests/` |
 
 Not confirmed one by one with real accounts: each kind of change, building new pages and dashboards, Claude and Gemini through OpenRouter.
