@@ -31,15 +31,15 @@ npm install
 npm run build
 ```
 
-1. Open `chrome://extensions`, turn on **Developer mode**, choose **Load unpacked** and pick `extension/dist`.
-2. Copy the ID that Chrome shows for Lumfinch.
-3. In a Google Cloud project, turn on the **Google Sheets API** and set up the OAuth consent screen. While it is in testing, add yourself
-   as a test user.
-4. Create an **OAuth client ID** of the type **Chrome Extension**, with the ID from step 2.
-5. Copy `config.example.json` to `config.json`, put the client ID in it, run `npm run build` again, and press the reload button in
-   `chrome://extensions`.
+Then open `chrome://extensions`, turn on **Developer mode**, choose **Load unpacked** and pick `extension/dist`. After a new build, press
+the reload button there.
 
-The ID depends on the place of the folder, so moving it needs a new client ID.
+**Google sign-in.** Google ties a client ID to one extension ID, and Chrome works out the ID of an unpacked extension from the place of
+its folder. The client ID in `src/manifest.json` belongs to `knmiolillcfndcnjinogljjgdaanbbpm`. If Chrome shows another ID for your copy:
+
+1. In a Google Cloud project, turn on the **Google Sheets API** and set up the OAuth consent screen, with yourself as a test user.
+2. Create an **OAuth client ID** of the type **Chrome Extension**, with the ID that Chrome shows.
+3. Copy `config.example.json` to `config.json`, put the client ID in it, and build again.
 
 ## How it works
 

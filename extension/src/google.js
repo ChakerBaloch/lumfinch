@@ -5,8 +5,12 @@ export async function googleToken(interactive) {
     return got?.token ?? null;
   } catch (e) {
     if (!interactive) return null;
-    if (/client.?id|bad client/i.test(e.message)) throw new Error("This build has no working Google client ID yet. See extension/README.md.");
-    throw new Error("Google was not connected. " + (/not approve|denied|cancel/i.test(e.message) ? "You can try again whenever you like." : e.message));
+    console.warn("Google sign-in:", e.message);     // the exact reason, for whoever looks into it
+    const why = /not approve|denied|cancel|not granted|revoked/i.test(e.message) ? "It was not allowed on Google's page. You can try again whenever you like."
+      : /not signed in|turned off/i.test(e.message) ? "Sign in to Chrome with the Google account that has your sheets, then try again."
+      : /could not be loaded|network|connection/i.test(e.message) ? "I could not reach Google. Check your internet connection and try again."
+      : "Google is not ready for Lumfinch right now. Please try again a little later.";
+    throw new Error(`Google was not connected. ${why}`);
   }
 }
 

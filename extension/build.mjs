@@ -31,7 +31,6 @@ await writeFile(join(dist, "files.json"), JSON.stringify(files));
 const manifest = JSON.parse(await readFile(join(dist, "manifest.json"), "utf8"));
 manifest.version = JSON.parse(await readFile(join(here, "package.json"), "utf8")).version;
 if (config.google_client_id) manifest.oauth2.client_id = config.google_client_id;
-else console.warn("No Google client ID in extension/config.json, so connecting to Google Sheets will not work yet. See extension/README.md.");
 await writeFile(join(dist, "manifest.json"), JSON.stringify(manifest, null, 2));
 await cp(join(root, "LICENSE"), join(dist, "LICENSE"));
 await cp(join(root, "NOTICE"), join(dist, "NOTICE"));
