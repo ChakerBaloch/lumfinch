@@ -18,6 +18,9 @@
   <h2>Your Google Sheets</h2>
   <p>Lumfinch can open only the spreadsheets you pick for it on Google's own page. For those, Google's permission lets it see, edit, create and
     delete. It opens the one in front of you, and only when you ask for something. It cannot open your other files.</p>
+    <p>Lumfinch reaches your sheets through the server that Google provides for AI tools. Google knows Lumfinch as an AI tool there. Before some
+      changes, mostly in shared sheets, Google asks for your approval and may keep a record of your answer. In a sheet of an organization, its
+      administrator can see or limit this.</p>
   <p>It uses what it reads to answer you, to make the change you asked for and to check the result. To know which sheet is open, it also looks at the
     address and title of the open Google Sheets tab. It does not look at your other tabs.</p>
 
@@ -39,13 +42,11 @@
 
   <h2>What stays in your Chrome</h2>
   <ul>
-    <li><strong>Google sign-in:</strong> kept in memory only and sent only to Google. Your Google email address and the list of sheets you picked
-      stay until you choose Disconnect Google, so that you do not have to pick them again.</li>
+    <li><strong>Google sign-in:</strong> kept in memory only and sent only to Google. The list of sheets you picked stays until you choose Disconnect Google, so that you do not have to pick them again.</li>
     <li><strong>ChatGPT sign-in:</strong> kept in memory only, and gone when Chrome closes. Your ChatGPT email address, an account number and a random
       number for this installation stay, so that you can connect again with one click.</li>
     <li><strong>OpenRouter key:</strong> kept until you sign out of OpenRouter in Settings.</li>
-    <li><strong>What Lumfinch remembers:</strong> your preferences with the words you said, a short description of sheets it has studied, and the steps
-      of earlier requests, so that it can repeat them. Lumfinch tries to leave out email addresses, passwords and long numbers.</li>
+    <li><strong>What Lumfinch remembers:</strong> your preferences with the words you said, a short description of sheets it has studied, and the steps of earlier requests, so that it can repeat them. Descriptions and steps are erased after 29 days, the next time Chrome or Lumfinch starts. Lumfinch tries to leave out email addresses, passwords and long numbers.</li>
     <li><strong>Settings:</strong> such as the AI and model you chose.</li>
   </ul>
   <p>Anyone who can use your Chrome profile can use these.</p>
@@ -53,7 +54,7 @@
   <h2>How to delete it</h2>
   <ul>
     <li><strong>Forget everything</strong> in Settings erases what Lumfinch remembers. You can also remove single preferences there.</li>
-    <li><strong>Sign out</strong> and <strong>Disconnect Google</strong> in Settings end the sign-ins on this computer.</li>
+    <li><strong>Sign out</strong> in Settings ends the ChatGPT sign-in. <strong>Disconnect Google</strong> ends the Google sign-in, asks Google to withdraw the permission, and erases what was worked out from your sheets.</li>
     <li>Removing the extension from Chrome erases everything it kept there.</li>
     <li>To take back the permission itself, use your <a href="https://myaccount.google.com/connections">Google Account</a> and ChatGPT's settings.</li>
   </ul>

@@ -1,32 +1,29 @@
 // Runs the agent. It gets the Google token for the length of a request, and never the key of the AI.
+import { sheets } from "./mcp.js";
 import { startPython } from "./python.js";
 
-const SHEETS = "https://sheets.googleapis.com/v4/spreadsheets/";
-let token = "";
+let token = "", sheet = "", chosen;
 
-function send(method, url, body) {      // waiting is fine here: a worker has no screen to freeze
-  if (!url.startsWith(SHEETS)) throw new Error("only Google Sheets can be reached");
-  const x = new XMLHttpRequest();
-  try {
-    x.open(method, url, false);
-    x.timeout = 60000;
-    x.setRequestHeader("Authorization", `Bearer ${token}`);
-    if (body != null) x.setRequestHeader("Content-Type", "application/json");
-    x.send(body ?? null);
-    return [x.status, x.responseText];
-  } catch {
-    return [0, ""];
-  }
-}
+const send = (method, url, body) => sheets({ method, url, body, sheet, token: () => token, approve: (ask) => new Promise((resolve) => {
+  chosen = resolve;
+  postMessage({ approve: ask });
+}) });
 
-const ready = startPython().then((py) => py.runPython("import desk; desk.engine")(send));
+// Python waits for Google here, and for the person if Google wants an approval.
+const ready = startPython().then((py) => py.runPython(`
+import desk
+from pyodide.ffi import run_sync
+lambda send: desk.engine(lambda *a: run_sync(send(*a)))
+`)(send));
 ready.then(() => postMessage({ ready: true }), (e) => postMessage({ failed: String(e) }));
 
 onmessage = async ({ data }) => {
+  if (data.token) token = data.token;
+  if ("choice" in data) return chosen?.(data.choice);
   try {
     const engine = await ready;
-    if (data.token) token = data.token;
-    postMessage(JSON.parse(engine(JSON.stringify(data.message))));
+    if (data.message.sheet) sheet = data.message.sheet;
+    postMessage(JSON.parse(await engine.callPromising(JSON.stringify(data.message))));
   } catch (e) {
     postMessage({ failed: String(e) });
   }

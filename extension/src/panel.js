@@ -2,6 +2,7 @@
 import { CHOICES, signIn, think } from "./ai.js";
 import { USAGE, account, lastAccount, models, signInChatGPT, signOutChatGPT } from "./chatgpt.js";
 import { isolate } from "./isolate.js";
+import { expire, forgetSheets, tidy } from "./keep.js";
 import { chooseSheet, disconnectGoogle, dropToken, googleAccount, googleToken, reconnect, sheetIn } from "./google.js";
 
 const $ = (id) => document.getElementById(id);
@@ -9,7 +10,7 @@ const PROGRAM_SECONDS = 15;
 const store = chrome.storage.local;
 let saved = {}, sheet = null, token = null, engine = null, runner = null;
 let plan = null, before = null;     // the ChatGPT account that is signed in, and the one used last
-let google = { sheets: [], email: "" };       // the sheets the person picked, and their Google account
+let google = { sheets: [] };       // the sheets the person picked
 let busy = null;        // the request in progress: { stop: AbortController, sheet }
 
 const thinking = () => (saved.choice === "chatgpt" ? Boolean(plan) : Boolean(saved.key));     // is there an AI to ask?
@@ -147,14 +148,35 @@ async function runProgram(job) {
 
 // --- One request ---
 
+// Google's own question before a change, for example to a shared sheet. The answer goes to Google and never to the AI.
+const askForGoogle = ({ message, title, choices }) => wait((finish) => [
+  make("p", {}, make("strong", {}, "Google Sheets asks")), ...paragraphs(message.replace(/ {2}\n/g, "\n\n")), make("p", {}, title),
+  make("div", { className: "row" }, ...choices.map((c, i) => button(c.label, () => finish(c.value), i ? "" : "main"))),
+]);
+
+async function turn(message) {
+  let reply = await call(engine, { token, message });
+  while (reply.approve) {
+    status("");
+    if (!busy.allowed) busy.sent = false;       // Google does nothing before the answer
+    const choice = await askForGoogle(reply.approve);
+    if (busy.stop.signal.aborted) throw new DOMException("stopped", "AbortError");
+    busy.sent = busy.allowed = true;
+    token = (await googleToken()) ?? token;     // they may have taken a while
+    reply = await call(engine, { token, choice });
+  }
+  return reply;
+}
+
 async function work(message) {
   const here = busy.sheet;
   engine ??= await start("engine.worker.js");
   saved = await store.get();
-  let reply = await call(engine, { token, message: { type: "start", sheet: here.id, gid: here.gid, state: saved.state ?? {}, ...message } });
+  let reply = await turn({ type: "start", sheet: here.id, gid: here.gid, state: saved.state ?? {}, ...message });
   for (;;) {
     const job = reply.out;
     if (job.do === "done") {
+      expire(reply.state, message.study ? here.id : null);
       await store.set({ state: reply.state });
       saved.state = reply.state;
       return job;
@@ -174,7 +196,7 @@ async function work(message) {
     if (busy.stop.signal.aborted) throw new DOMException("stopped", "AbortError");
     if (job.do === "ask" || job.do === "confirm") token = (await googleToken()) ?? token;    // they may have taken a while
     if (job.do === "status" && /change|Building/.test(job.text)) busy.sent = true;
-    reply = await call(engine, { token, message: { type: "resume", value } });
+    reply = await turn({ type: "resume", value });
   }
 }
 
@@ -242,7 +264,7 @@ function chooseButtons(label) {
     }
   });
   const row = make("div", { className: "row" }, button(label, choose(false), "main"));
-  if (google.email) row.append(button("Use another Google account", choose(true), "quiet"));
+  if (google.sheets.length) row.append(button("Use another Google account", choose(true), "quiet"));
   return row;
 }
 
@@ -333,7 +355,7 @@ function settings() {
     await refresh();
     leave();
   }, "quiet"));
-  $("google").textContent = google.sheets.length ? `${google.email ? `${google.email}: ` : ""}${google.sheets.length} ${google.sheets.length === 1 ? "sheet" : "sheets"} picked` : "Not connected";
+  $("google").textContent = google.sheets.length ? `${google.sheets.length} ${google.sheets.length === 1 ? "sheet" : "sheets"} picked` : "Not connected";
   $("google-out").hidden = !google.sheets.length;
   const memory = saved.state?.memory ?? {}, items = memory.items ?? [], sheets = Object.entries(memory.sheets ?? {});
   const line = (text, small, forget) => make("li", {}, make("span", {}, text, make("small", {}, small)), button("Forget", async () => {
@@ -375,7 +397,14 @@ $("forget-all").onclick = async () => {
   welcome();
   settings();
 };
-$("google-out").onclick = async () => { await disconnectGoogle(); token = null; await refresh(); leave(); };
+$("google-out").onclick = async () => {
+  await Promise.all([disconnectGoogle(), forgetSheets()]);
+  token = null;
+  engine?.terminate();      // it still holds what it read
+  engine = null;
+  await refresh();
+  leave();
+};
 $("new").onclick = () => { engine?.terminate(); engine = null; toggle(false); welcome(); };
 $("stop").onclick = () => busy?.stop.abort();
 
@@ -394,6 +423,7 @@ $("text").onkeydown = (e) => {
 chrome.tabs.onActivated.addListener(locate);
 chrome.tabs.onUpdated.addListener((_, change) => { if (change.url || change.title) locate(); });
 
+await tidy();
 await refresh();
 token = await googleToken();
 await locate();

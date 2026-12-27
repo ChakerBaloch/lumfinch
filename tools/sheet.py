@@ -130,6 +130,12 @@ class Sheet:
         """Everything about one page, for edits.Page."""
         return self.call("GET", params={"ranges": design.quoted(tab), "includeGridData": "true", "fields": edits.FIELDS})["sheets"][0]
 
+    def pages(self, tabs):
+        """The same for several pages, with one request: {name: page}."""
+        found = self.call("GET", params={"ranges": [design.quoted(t) for t in tabs], "includeGridData": "true", "fields": edits.FIELDS})["sheets"] if tabs else []
+        named = {s["properties"]["title"]: s for s in found}
+        return {t: named[t] for t in tabs}
+
     def contents(self):
         """What every page holds, ignoring empty rows, so that inserting blank rows is no difference."""
         tabs = [t["tab"] for t in self.info()["tabs"]]

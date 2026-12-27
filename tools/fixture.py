@@ -50,6 +50,9 @@ class FixtureSheet:
     def read(self, rng, formulas=False):
         return [[shown(v) for v in r] for r in self.rows(rng.split("!")[0])]     # always the whole tab
 
+    def pages(self, tabs):
+        return {t: self.page(t) for t in tabs}
+
     def page(self, tab):
         raw = grid(self.rows(tab)).sheet
         size = {"rowCount": len(self.rows(tab)) + 20, "columnCount": max(map(len, self.rows(tab)))}

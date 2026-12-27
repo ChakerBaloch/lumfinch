@@ -133,7 +133,7 @@ class Planner:
             named = list(dict.fromkeys([self.last_page, *named]))    # "people" may be just a word, so let the planner decide
         likely = named or ([self.last_page] if self.last_page in tabs else tabs)
         self.sure = len(likely) == 1
-        self.pages = {t: edits.Page(self.sheet.page(t)) for t in likely[:4]}
+        self.pages = {t: edits.Page(p) for t, p in self.sheet.pages(likely[:4]).items()}
         self.others = [t for t in tabs if t not in self.pages]
 
     def known(self, request):

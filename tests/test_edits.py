@@ -31,6 +31,9 @@ class Google:
     def page(self, tab):
         return copy.deepcopy(self.tab)
 
+    def pages(self, tabs):
+        return {t: self.page(t) for t in tabs}
+
     def call(self, method, path="", **kw):
         if method == "GET":
             return {"sheets": []}

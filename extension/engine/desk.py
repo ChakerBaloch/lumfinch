@@ -147,6 +147,10 @@ def no_access(error):
 def friendly(error):
     """What went wrong with Google, for someone who has never heard of a status code."""
     text = str(error)
+    if "returned 499" in text:
+        return "All right, that was not allowed, so it was not done."
+    if "returned 451" in text:
+        return "Your organization does not allow AI tools to do this in Google Sheets. Its administrator can change that."
     if "not supported for this document" in text:
         return "This is an Excel file that is open in Google Sheets. Choose **File > Save as Google Sheets**, open the new copy, and ask me again."
     if "returned 403" in text or "returned 404" in text:
@@ -370,8 +374,7 @@ class Desk:
         desk, parts, room = self.planner, [], MAX_READ
         first = [t for t in [*wanted, desk.last_page, *desk.pages] if t in desk.pages or t in desk.others]
         chosen = list(dict.fromkeys([*first, *desk.others]))[:MAX_PAGES]
-        for title in chosen:
-            raw = self.sheet.page(title)
+        for title, raw in self.sheet.pages(chosen).items():
             page, grid = edits.Page(raw), review.Grid(raw)
             if not page.ncols:
                 parts.append(f"PAGE {title}: empty")
@@ -420,7 +423,7 @@ class Desk:
             yield {"do": "status", "text": "Getting to know this sheet"}
             tabs = [t for t in self.sheet.info()["tabs"] if not t.get("hidden")]
             tabs.sort(key=lambda t: t.get("sheetId") != gid)
-            outlines = [edits.Page(self.sheet.page(t["tab"])).outline() for t in tabs[:6]]
+            outlines = [edits.Page(p).outline() for p in self.sheet.pages([t["tab"] for t in tabs[:6]]).values()]
             prompt = "PAGES:\n" + "\n".join(json.dumps(o, ensure_ascii=False) for o in outlines)
             if tabs[6:]:
                 prompt += f"\nOther pages: {json.dumps([t['tab'] for t in tabs[6:]], ensure_ascii=False)}"

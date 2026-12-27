@@ -37,10 +37,11 @@ the reload button there.
 **Google.** People pick each sheet once, on Google's own page, and Lumfinch can open only those. This needs the client ID in
 `src/client.js`. To set it up in a Google Cloud project:
 
-1. Turn on the **Google Picker API**, the **Google Drive API** (used only to see which account was chosen) and the **Google Sheets API**.
+1. Turn on the **Google Picker API**, the **Google Drive API** (the picker belongs to it), the **Google Sheets API** and the **Sheets MCP API**.
 2. Under **Data Access**, add the permission `https://www.googleapis.com/auth/drive.file`.
 3. Under **Clients**, create a client of the type **Web application**, with this authorized redirect URI:
-   `https://<extension ID>.chromiumapp.org/google`. The extension ID is shown in `chrome://extensions`.
+   `https://<extension ID>.chromiumapp.org/google`. The extension ID is shown in `chrome://extensions`. Tick **Use this client for an
+   AI-powered agent**: Google's Sheets server refuses clients without it. One of Google's guides says this cannot be changed later.
 4. Put the client ID in `src/client.js`, or in a `config.json` like `config.example.json`, and build. The client secret is not needed.
 
 ## How it works
@@ -50,11 +51,16 @@ the reload button there.
 | `src/panel.js` | The chat. Holds the sign-ins and carries messages between you, the AI and the engine |
 | `src/engine.worker.js` | Runs the project's Python (`agent/planner.py`, `tools/`) inside Chrome, and reaches Google Sheets |
 | `src/isolated.*`, `src/isolate.js` | Runs programs written by an AI, in a sandboxed page without network, sign-ins or access to the extension. Ended after 15 seconds |
+| `src/mcp.js` | Reaches Google Sheets through Google's own MCP server, and passes on Google's questions before a change |
+| `src/keep.js` | Erases what was worked out from a sheet after 29 days, or on **Disconnect Google** |
 | `src/chatgpt.js` | Signs in to ChatGPT and uses the person's plan |
 | `engine/desk.py` | Takes a request from start to end |
 | `engine/memory.py` | What it remembers, with the rules of `agent/learning.py` |
 
 - Removing entries, replacing more than 25 cells, and building pages ask for a yes first. The page is read again after the yes.
+- Google [requires](https://workspace.google.com/terms/ai-tools/) tools driven by an AI to use its MCP server, and enforces this from
+  1 February 2027. So the extension does not call the Sheets API itself. Google may ask for approval before a change, mostly in a shared
+  sheet. That question is shown as Google wrote it, and the AI cannot answer it.
 - After a change may have reached Google, nothing is tried again by itself.
 - Google shows its permission page and its file picker together. The Google sign-in is held in memory only and renewed without a page.
 - The AI's key never reaches the Python code, and the Google sign-in never reaches the AI.
@@ -68,7 +74,7 @@ the reload button there.
 ## Status
 
 **26 December 2026:** Chaker Baloch tried the extension in Chrome with their own ChatGPT account and reported that it works. They did not list
-the steps they tried. That build asked Google for all sheets. **Picking single sheets came after it and has not been tried with real Google yet.**
+the steps they tried. That build asked Google for all sheets. **Picking single sheets and the way through Google's MCP server came after it and have not been tried with real Google yet.**
 
 | | Checked by |
 |---|---|
@@ -81,6 +87,7 @@ Not confirmed one by one with real accounts: each kind of change, building new p
 **What it cannot do yet**
 
 - Work with Excel files, or with a sheet that is not open in front of you.
+- Answer many people on one day: Google allows 5,000 requests a day for all users of Lumfinch together. A question takes about 2, a change about 5.
 - Look at a picture of a page it has built, as the terminal version does.
 - Stay signed in to ChatGPT after Chrome restarts or the extension is reloaded. One click connects again.
 - Be used by everyone: the Google sign-in is in testing, so only listed test users can connect.

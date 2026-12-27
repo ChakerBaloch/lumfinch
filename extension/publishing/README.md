@@ -21,16 +21,15 @@ Rules and prices were checked on 26 December 2026. **Nothing here has been submi
 
 ## Must be settled first
 
-1. **Programs written by the AI.** For some requests the AI writes a small Python program, and Lumfinch runs it inside the extension.
-   The store [does not allow](https://developer.chrome.com/docs/webstore/program-policies/mv3-requirements) "building an interpreter to run
-   complex commands fetched from a remote source". It makes an exception for code in an isolated, sandboxed page. Today the program runs in
-   a worker of the extension, which is not such a page, so **a rejection is likely**. Move it to a sandboxed page, or leave this ability out
-   of the store version. Even in a sandboxed page, the reviewer must be able to tell what the extension does.
+1. **Google's rule for AI tools.** Google [requires](https://workspace.google.com/terms/ai-tools/) its own MCP server for tools driven by an AI,
+   from 1 February 2027. Lumfinch now uses it. It still needs the **Sheets MCP API** turned on in the Google Cloud project, and a client
+   with **Use this client for an AI-powered agent** ticked. On the free tier, all users together get 5,000 requests a day. More needs a
+   Google Cloud billing account and a request to Google. Google says that Sheets use is not billed at present.
 2. **The repository is private.** OpenAI documents ChatGPT plan use for
    [open-source and locally hosted apps](https://developers.openai.com/siwc/token-sharing-open-source). Making the repository public is the
    clear way to fit that. For anything else, ask OpenAI through its
    [form](https://openai.com/form/sign-in-with-chatgpt-interest/). It is a preview, so its rules can change.
-3. **Picking sheets with real Google.** This has been tested only with an imitation of Google. It must work with a real account first.
+3. **Real Google.** Picking sheets and the MCP server have been tested only with an imitation of Google. They must work with a real account first.
 4. **The ChatGPT logo.** OpenAI wants its approved logo on **Continue with ChatGPT**. The button has the right words but no logo yet. The
    one-time note about plan use, the "Using ChatGPT plan" label and the **Manage usage** link are there.
 

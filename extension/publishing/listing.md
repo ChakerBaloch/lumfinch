@@ -57,18 +57,20 @@ panel. The sheet and the people in it are invented, and the AI's words were writ
 | `identity` | Signs the person in to Google, so that Lumfinch can read and change the spreadsheets they picked. Also used for the optional OpenRouter sign-in. |
 | `declarativeNetRequestWithHostAccess` | Used only during the ChatGPT sign-in. OpenAI returns the person to an address on their own computer (127.0.0.1). One temporary rule sends that single address to a page inside the extension, and is removed when the sign-in ends. |
 | `https://docs.google.com/spreadsheets/*` | Reads the address and title of the open spreadsheet, so that Lumfinch works on the right one. It adds nothing to the page and does not read the page. |
+| `https://sheetsmcp.googleapis.com/*` | Reads and changes the picked sheets, through the server that Google requires for AI tools. |
 | `https://auth.openai.com/*` | Signs the person in to ChatGPT and out again. |
 | `https://api.openai.com/*` | Sends the person's request to ChatGPT under their own plan. |
 | `http://127.0.0.1/*` | Receives the answer of the ChatGPT sign-in, as described above. Nothing else on the computer is contacted. |
 
-**Remote code:** Do not answer this until point 1 in [`README.md`](README.md) is settled. All of Lumfinch's own code, with Python for the browser,
-is in the package. But the AI can write a small program that Lumfinch then runs, and this must be told to the reviewers.
+**Remote code:** All of Lumfinch's own code, with Python for the browser, is in the package. Tell the reviewers about the programs of the AI:
+
+> No code is fetched from a server. For some requests, such as "what share said yes", the user's AI returns a short program. It runs only in a sandboxed page (isolated.html, declared under "sandbox" in the manifest). That page has no access to extension APIs, storage, sign-ins or the network. Before it runs, a checker in the package (tools/program.py inside files.json) allows only a small list of operations. The program can only answer from the entries it was given, or propose steps from a fixed list (tools/edits.py). The extension checks those steps, asks the user where needed, and carries them out.
 
 **Data that is handled:**
 
 | Kind | Tick | Why |
 |---|---|---|
-| Personally identifiable information | Yes | The email addresses of the ChatGPT and Google accounts; names and other details in a sheet |
+| Personally identifiable information | Yes | The email address of the ChatGPT account; names and other details in a sheet |
 | Authentication information | Yes | Sign-ins for Google, ChatGPT and OpenRouter |
 | Website content | Yes | The contents of the sheet, and what the person types |
 | Health, financial, personal communications, location | Your decision | Not asked for, but a sheet can contain them. Ticking them is the careful choice |
