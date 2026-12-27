@@ -641,7 +641,8 @@ def memory_command(learning, text=""):
     word = text.strip().lower()
     if word == "everything":
         learning.forget_everything()
-        learning.path.with_name("plans.json").unlink(missing_ok=True)
+        for name in ("plans.json", "lessons.json", "journal.jsonl", "chat.json"):     # these can repeat what was asked or found
+            learning.path.with_name(name).unlink(missing_ok=True)
         print("I have forgotten everything about you.")
         return "all remembered preferences"
     elif word:
@@ -728,7 +729,9 @@ def chat(workspace, resume=False, **options):
                 print("Started a new chat.")
             elif text.split(" ")[0] in ("/memory", "/forget"):
                 gone = memory_command(session.learning, text.partition(" ")[2] if text.startswith("/forget") else "")
-                if gone:
+                if text.partition(" ")[2].strip().lower() == "everything" and gone:
+                    session = Session(workspace, session.model, chat=True, **options)       # the old one still knows
+                elif gone:
                     session.erased.append(gone)
                     session.history = []
             elif models.switch_request(text) is not None:

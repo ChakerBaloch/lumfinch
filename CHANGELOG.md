@@ -35,6 +35,7 @@
 - Merged headings that are not bold are still found after rows have moved.
 - "Change to N/A" no longer switches the AI. Exact `maker/model` names need `/model`.
 - Count totals no longer include section titles.
+- `/forget everything` also removes the lessons and the work journal, which could repeat earlier requests.
 
 ## First version, 2026-12-23
 

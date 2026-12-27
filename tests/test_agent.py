@@ -218,6 +218,15 @@ class AgentTest(unittest.TestCase):
         self.assertNotIn("tulip", self.talk(["i like tulip pink", "/forget everything", "/model gpt-6-sol", "hi", "/quit"],
                                             [report(status="done")] * 2)[1]["prompt"])
 
+    def test_forgetting_everything_leaves_no_trace(self):
+        calls = self.talk(["order tulips for Zelda", "/forget everything", "hi", "/quit"],
+                          [report(status="done", understanding="Tulips for Zelda", summary="Tulips for Zelda", lesson="Zelda wants tulips."),
+                           report(status="done", lesson="Dates are text.")])
+        self.assertNotIn("resume", calls[1]["args"])        # a new conversation
+        self.assertNotIn("Zelda", calls[1]["prompt"])
+        left = [f.name for f in (self.ws / ".agent").iterdir() if b"Zelda" in f.read_bytes()]
+        self.assertEqual(left, [])
+
 
 FAKE_CLAUDE = FAKE.replace('if a[:2] == ["login", "status"]:', """if a[:2] == ["auth", "status"]:
     print('{"loggedIn": true}'); sys.exit()
